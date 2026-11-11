@@ -2102,10 +2102,27 @@
                             </h3>
                             <p class="text-[10px] text-slate-400 font-semibold mt-0.5">Analiza el histórico de calificaciones y tendencia de acierto para un tema, norma o prueba específica.</p>
                         </div>
-                        <div class="w-full sm:w-80">
-                            <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Seleccionar Materia / Test:</label>
-                            <select id="select-evolucion-materia" onchange="actualizarVistaEvolucionTest()" class="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:outline-none p-2 rounded-xl text-xs font-bold text-slate-800 transition-colors">
-                            </select>
+                        <div class="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+                            <div class="w-full sm:w-72">
+                                <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Seleccionar Materia / Test:</label>
+                                <select id="select-evolucion-materia" onchange="actualizarVistaEvolucionTest()" class="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:outline-none p-2 rounded-xl text-xs font-bold text-slate-800 transition-colors">
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <div>
+                                    <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Desde:</label>
+                                    <input type="date" id="filtro-evo-fecha-desde" onchange="actualizarVistaEvolucionTest()" class="bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:outline-none p-1.5 rounded-xl text-xs font-bold text-slate-700">
+                                </div>
+                                <div>
+                                    <label class="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">Hasta:</label>
+                                    <input type="date" id="filtro-evo-fecha-hasta" onchange="actualizarVistaEvolucionTest()" class="bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:outline-none p-1.5 rounded-xl text-xs font-bold text-slate-700">
+                                </div>
+                                <div class="self-end">
+                                    <button type="button" onclick="limpiarFiltroFechasEvolucion()" class="h-8 px-2.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold transition-all shadow-2xs" title="Restablecer fechas">
+                                        <i class="fa-solid fa-arrow-rotate-left"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -2890,7 +2907,7 @@
 
                         <option value="notebook">Repaso con Notebook</option>
 
-                        <option value="tarjetas">Repaso con tarjetas</option>
+                       <option value="tarjetas">Repaso con conceptos y tarjetas</option>
 
                         <option value="test">Test</option>
 
@@ -2960,7 +2977,7 @@
 
                         <option value="notebook">Repaso con Notebook</option>
 
-                        <option value="tarjetas">Repaso con tarjetas</option>
+                        <option value="tarjetas">Repaso con conceptos y tarjetas</option>
 
                         <option value="test">Test</option>
 
@@ -5519,7 +5536,7 @@ function renderDistribucionEstudio() {
 
                 notebook: { nombre: 'Repaso Notebook', color: 'bg-purple-500', textCol: 'text-purple-600' },
 
-                tarjetas: { nombre: 'Tarjetas', color: 'bg-amber-500', textCol: 'text-amber-600' },
+               tarjetas: { nombre: 'Conceptos y tarjetas', color: 'bg-amber-500', textCol: 'text-amber-600' },
 
                 test: { nombre: 'Test', color: 'bg-emerald-500', textCol: 'text-emerald-600' }
 
@@ -9146,7 +9163,7 @@ function normalizarTemasVinculados(nodo) {
 
                 'notebook': 'Repaso con Notebook',
 
-                'tarjetas': 'Repaso con tarjetas',
+                'tarjetas': 'Repaso con conceptos y tarjetas',
 
                 'test': 'Test'
 
@@ -9288,7 +9305,7 @@ function normalizarTemasVinculados(nodo) {
 
                 case 'tarjetas':
 
-                    return `<span class="text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-200 py-0.5 px-1.5 rounded font-mono uppercase"><i class="fa-solid fa-clone mr-1"></i>Tarjetas</span>`;
+                    return `<span class="text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-200 py-0.5 px-1.5 rounded font-mono uppercase"><i class="fa-solid fa-clone mr-1"></i>Conceptos y tarjetas</span>`
 
                 case 'test':
 
@@ -12218,8 +12235,23 @@ if (parsed.fechaBackup) {
             }
         }
 
+       function limpiarFiltroFechasEvolucion() {
+            const desde = document.getElementById('filtro-evo-fecha-desde');
+            const hasta = document.getElementById('filtro-evo-fecha-hasta');
+            if (desde) desde.value = '';
+            if (hasta) hasta.value = '';
+            actualizarVistaEvolucionTest();
+        }
+
         function obtenerIntentosPorMateria(materiaClave) {
+            const fechaDesde = document.getElementById('filtro-evo-fecha-desde')?.value || '';
+            const fechaHasta = document.getElementById('filtro-evo-fecha-hasta')?.value || '';
+
             return (appState.tests || []).filter(t => {
+                // Filtro por fecha (si el usuario ha rellenado desde/hasta)
+                if (fechaDesde && t.date < fechaDesde) return false;
+                if (fechaHasta && t.date > fechaHasta) return false;
+
                 if (materiaClave === 'OFICIAL-70') return t.type === 'oficial_teorico';
                 if (materiaClave === 'OFICIAL-COMPLETO') return t.type === 'oficial_completo';
                 if (materiaClave === 'OFICIAL-SUPUESTO') return t.type === 'supuesto_oficial';
@@ -12227,7 +12259,7 @@ if (parsed.fechaBackup) {
                 if (t.type === 'parcial') {
                     const ref = (t.detalles || '').split('|')[0].replace('Ref:', '').trim();
                     const refCorta = materiaClave.replace(/^T-/, '');
-                  return ref === materiaClave || ref === refCorta || ref === `B-${refCorta}`;
+                    return ref === materiaClave || ref === refCorta || ref === `B-${refCorta}`;
                 }
                 return false;
             }).sort((a,b) => parseDateLocal(a.date) - parseDateLocal(b.date));
