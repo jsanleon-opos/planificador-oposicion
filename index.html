@@ -12265,6 +12265,41 @@ if (parsed.fechaBackup) {
             }).sort((a,b) => parseDateLocal(a.date) - parseDateLocal(b.date));
         }
 
+        function calcularNotaHomogeneaIntento(att, clave) {
+            const esTeorico70 = (clave === 'OFICIAL-70' || att.type === 'oficial_teorico' || att.totalQ === 70);
+            const esCompleto = (clave === 'OFICIAL-COMPLETO' || att.type === 'oficial_completo');
+            const esSupuesto = (clave === 'OFICIAL-SUPUESTO' || att.type === 'supuesto_oficial');
+
+            if (esCompleto) {
+                const calc = calcularNotaTransformadaOficial(
+                    att.correctP1 || 0, att.errorsP1 || 0,
+                    att.correctP2 || 0, att.errorsP2 || 0
+                );
+                return { nota: calc.total, sufijo: ' PT', umbral: 50, maxVal: 100 };
+            }
+
+            if (esTeorico70) {
+                const corteP1 = (appState.corteObjetivo && !isNaN(appState.corteObjetivo.p1))
+                    ? Number(appState.corteObjetivo.p1)
+                    : 33.70;
+                const pt = calcularParteTransformada(att.correct || 0, att.errors || 0, 70, corteP1);
+                return { nota: pt, sufijo: ' PT', umbral: 25, maxVal: 50 };
+            }
+
+            if (esSupuesto) {
+                const corteP2 = (appState.corteObjetivo && !isNaN(appState.corteObjetivo.p2))
+                    ? Number(appState.corteObjetivo.p2)
+                    : 14.00;
+                const pt = calcularParteTransformada(att.correct || 0, att.errors || 0, 20, corteP2);
+                return { nota: pt * 2, sufijo: '%', umbral: 50, maxVal: 100 };
+            }
+
+            const totalQ = att.totalQ || 20;
+            const pdNeta = Math.max(0, (att.correct || 0) - ((att.errors || 0) / 3));
+            const pct = totalQ > 0 ? (pdNeta / totalQ) * 100 : 0;
+            return { nota: pct, sufijo: '%', umbral: 50, maxVal: 100 };
+        }
+
         function actualizarVistaEvolucionTest() {
             poblarSelectorEvolucionMaterias();
             const select = document.getElementById('select-evolucion-materia');
@@ -12279,6 +12314,11 @@ if (parsed.fechaBackup) {
             const total = intentos.length;
             document.getElementById('evo-kpi-intentos').innerText = total;
 
+            const intentosCalculados = intentos.map(att => {
+                const res = calcularNotaHomogeneaIntento(att, clave);
+                return { ...att, notaCalculada: res.nota, sufijo: res.sufijo, umbral: res.umbral, maxVal: res.maxVal };
+            });
+
             if (total === 0) {
                 document.getElementById('evo-kpi-ultima').innerText = `0.0${sufijo}`;
                 document.getElementById('evo-kpi-media').innerText = `0.0${sufijo}`;
@@ -12286,7 +12326,7 @@ if (parsed.fechaBackup) {
                 document.getElementById('evo-kpi-tendencia').innerText = 'Sin registros';
                 document.getElementById('evo-kpi-tendencia').className = 'text-xs font-black font-mono block mt-1 text-slate-400';
             } else {
-                const notas = intentos.map(i => i.notaGlobal);
+                const notas = intentosCalculados.map(i => i.notaCalculada);
                 const ultima = notas[notas.length - 1];
                 const maxima = Math.max(...notas);
                 const media = (notas.reduce((acc, n) => acc + n, 0) / total).toFixed(1);
@@ -12317,58 +12357,33 @@ if (parsed.fechaBackup) {
 
             const tbody = document.getElementById('table-evolucion-body');
             tbody.innerHTML = '';
-            if (intentos.length === 0) {
+            if (intentosCalculados.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-semibold italic">No hay intentos registrados para esta materia</td></tr>`;
             } else {
-        [...intentos].reverse().forEach(att => {
-            const tr = document.createElement('tr');
-            const c = att.correct || 0;
-            const e = att.errors || 0;
-            const totalQ = att.totalQ || 20;
-            const b = totalQ - (c + e);
-            const pdNetaNum = Math.max(0, c - (e / 3));
-            const neto = pdNetaNum.toFixed(2);
+                [...intentosCalculados].reverse().forEach(att => {
+                    const tr = document.createElement('tr');
+                    const c = att.correct || 0;
+                    const e = att.errors || 0;
+                    const totalQ = att.totalQ || 20;
+                    const b = totalQ - (c + e);
+                    const pdNetaNum = Math.max(0, c - (e / 3));
+                    const esAprobado = att.notaCalculada >= att.umbral;
 
-            let notaMostrada = 0;
-            let esAprobado = false;
-            let sufijoFila = sufijo;
-
-            if (esTeorico70 || totalQ === 70) {
-                // Cálculo homogéneo oficial INAP AGE sobre 50 PT
-                const corteRef = (appState.corteObjetivo && !isNaN(appState.corteObjetivo.p1)) 
-                    ? Number(appState.corteObjetivo.p1) 
-                    : 33.70;
-
-                if (pdNetaNum >= corteRef) {
-                    notaMostrada = 25 + 25 * ((pdNetaNum - corteRef) / (70 - corteRef));
-                } else {
-                    notaMostrada = 25 * (pdNetaNum / corteRef);
-                }
-                notaMostrada = Math.max(0, Math.min(50, notaMostrada));
-                esAprobado = notaMostrada >= 25;
-                sufijoFila = " PT";
-            } else {
-                // Para tests parciales normales
-                notaMostrada = totalQ > 0 ? (pdNetaNum / totalQ) * 100 : 0;
-                esAprobado = notaMostrada >= 50;
-                sufijoFila = "%";
+                    tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                    tr.innerHTML = `
+                        <td class="py-2 px-3 font-mono font-bold">${att.date}</td>
+                        <td class="py-2 px-3 font-mono">${totalQ} Q</td>
+                        <td class="py-2 px-3 font-mono"><span class="text-emerald-600 font-bold">${c} A</span> / <span class="text-rose-500 font-bold">${e} F</span> / <span class="text-slate-400">${b} B</span></td>
+                        <td class="py-2 px-3 font-mono font-bold">${pdNetaNum.toFixed(2)} Neto</td>
+                        <td class="py-2 px-3 text-center font-mono font-black ${esAprobado ? 'text-emerald-700' : 'text-rose-600'}">
+                            ${att.notaCalculada.toFixed(2)}${att.sufijo} ${esAprobado ? '✓' : 'X'}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
             }
 
-            tr.className = "hover:bg-slate-50 border-b border-slate-100";
-            tr.innerHTML = `
-                <td class="py-2 px-3 font-mono font-bold">${att.date}</td>
-                <td class="py-2 px-3 font-mono">${totalQ} Q</td>
-                <td class="py-2 px-3 font-mono"><span class="text-emerald-600 font-bold">${c} A</span> / <span class="text-rose-500 font-bold">${e} F</span> / <span class="text-slate-400">${b} B</span></td>
-                <td class="py-2 px-3 font-mono font-bold">${neto} Neto</td>
-                <td class="py-2 px-3 text-center font-mono font-black ${esAprobado ? 'text-emerald-700' : 'text-rose-600'}">
-                    ${notaMostrada.toFixed(2)}${sufijoFila} ${esAprobado ? '✓' : 'X'}
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-            renderGraficoEvolucion(intentos, esTeorico70, esCompleto);
+            renderGraficoEvolucion(intentosCalculados, esTeorico70, esCompleto);
         }
 
         function renderGraficoEvolucion(intentos, esTeorico70, esCompleto) {
@@ -12388,7 +12403,7 @@ if (parsed.fechaBackup) {
 
             const maxVal = esTeorico70 ? 50 : 100;
             const umbralAprobado = esTeorico70 ? 25 : 50;
-            const sufijo = esTeorico70 ? ' PT' : '%';
+            const sufijo = (esTeorico70 || esCompleto) ? ' PT' : '%';
 
             const gridValues = esTeorico70 ? [0, 10, 20, 25, 35, 50] : [0, 25, 50, 75, 100];
             gridValues.forEach(val => {
@@ -12435,9 +12450,10 @@ if (parsed.fechaBackup) {
             const startX = total === 1 ? padL + chartW / 2 : padL;
 
             const coords = intentos.map((att, idx) => {
+                const val = att.notaCalculada !== undefined ? att.notaCalculada : att.notaGlobal;
                 const x = total === 1 ? startX : padL + (idx * xStride);
-                const y = padT + chartH - (att.notaGlobal * (chartH / maxVal));
-                return { x, y, val: att.notaGlobal, date: att.date, att };
+                const y = padT + chartH - (val * (chartH / maxVal));
+                return { x, y, val, date: att.date, att };
             });
 
             if (coords.length > 1) {
@@ -12499,7 +12515,7 @@ if (parsed.fechaBackup) {
                                 <span class="${pasa ? 'text-emerald-400' : 'text-rose-400'} font-black">${pasa ? 'APROBADO' : 'INSUFICIENTE'}</span>
                             </div>
                             <div>Calificación: <strong>${p.val.toFixed(2)}${sufijo}</strong></div>
-                            <div class="text-[9px] text-slate-400">${p.att.detalles || ''}</div>
+                            <div class="text-[9px] text-slate-400">Aciertos: ${p.att.correct || 0} | Fallos: ${p.att.errors || 0}</div>
                         `;
                         tooltip.style.left = `${Math.min(rect.width - 160, Math.max(10, posX - 60))}px`;
                         tooltip.style.top = `${Math.max(10, posY - 70)}px`;
