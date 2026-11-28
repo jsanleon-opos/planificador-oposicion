@@ -2364,8 +2364,33 @@
                     </div>
                 </div>
 
-                <!-- SUBVISTA 1: Grid de Lunes a Domingo -->
+                <!-- SUBVISTA 1: Grid de Lunes a Domingo por Semanas Reales -->
                 <div id="panel-rutina-semanal" class="space-y-4">
+                    <!-- Barra de navegación por semanas reales -->
+                    <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex flex-col sm:flex-row justify-between items-center gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" onclick="navegarSemanaRutina(-1)" class="h-8 w-8 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl flex items-center justify-center text-slate-600 shadow-2xs transition-colors" title="Semana anterior">
+                                <i class="fa-solid fa-chevron-left text-xs"></i>
+                            </button>
+                            <div class="text-center min-w-[210px]">
+                                <span id="rutina-semana-rango-titulo" class="font-extrabold text-xs text-slate-800 uppercase tracking-wider block">Cargando semana...</span>
+                                <span id="rutina-semana-subtitulo" class="text-[9px] font-bold text-indigo-600 font-mono block mt-0.5">Semana natural</span>
+                            </div>
+                            <button type="button" onclick="navegarSemanaRutina(1)" class="h-8 w-8 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl flex items-center justify-center text-slate-600 shadow-2xs transition-colors" title="Semana siguiente">
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" onclick="irASemanaHoyRutina()" class="py-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all">
+                                <i class="fa-solid fa-calendar-day text-indigo-600 text-[10px]"></i> Hoy
+                            </button>
+                            <button type="button" onclick="copiarEstructuraDesdeSemanaAnterior()" class="py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all" title="Copia la configuración de bloques de la semana anterior a esta semana">
+                                <i class="fa-solid fa-copy text-[10px]"></i> Heredar Sem. Anterior
+                            </button>
+                        </div>
+                    </div>
+
                     <div id="grid-rutina-semanal" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         <!-- Renderizado dinámico -->
                     </div>
@@ -12223,10 +12248,112 @@ if (parsed.fechaBackup) {
         let checklistSupuestosState = JSON.parse(localStorage.getItem('c1_checklist_supuestos_v1')) || JSON.parse(JSON.stringify(DEFAULT_CHECKLIST_SUPUESTOS));
         let leyendaBaseState = JSON.parse(localStorage.getItem('c1_leyenda_base_v1')) || JSON.parse(JSON.stringify(DEFAULT_LEYENDA_BASE));
         let subvistaRutinaActual = 'semanal';
+
+        function obtenerLunesDeFecha(dateObj) {
+            const d = new Date(dateObj);
+            const dow = d.getDay();
+            const diff = dow === 0 ? -6 : 1 - dow;
+            d.setDate(d.getDate() + diff);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        let rutinaWeekCursor = obtenerLunesDeFecha(new Date());
         let cuadranteMesCursor = new Date();
         cuadranteMesCursor.setDate(1);
 
-        // Migración automática si el usuario tenía datos previos (incluyendo Ciclo 4 y datos antiguos de cuadrante)
+        function crearDatosSemanaDesdePlantilla(mondayStr) {
+            const base = crearRutinaPdfPorDefecto();
+            // Calcular ciclo rotatorio sugerido (1..4) según número de semanas desde el 30 nov 2026
+            const refLunes = parseDateLocal("2026-11-30");
+            const curLunes = parseDateLocal(mondayStr);
+            const diffWeeks = Math.round((curLunes - refLunes) / (7 * 24 * 60 * 60 * 1000));
+            const cicloSug = String((((diffWeeks % 4) + 4) % 4) + 1);
+
+            const regCuad = cuadranteMesesState[mondayStr];
+            const cicloFinal = regCuad?.ciclo ? String(regCuad.ciclo) : cicloSug;
+
+            const semObj = {
+                cicloActivo: cicloFinal,
+                findeActivo: cicloFinal,
+                Lunes: JSON.parse(JSON.stringify(rutinaSemanalState.Lunes || base.Lunes)),
+                Martes: JSON.parse(JSON.stringify(rutinaSemanalState.Martes || base.Martes)),
+                Miércoles: JSON.parse(JSON.stringify(rutinaSemanalState.Miércoles || base.Miércoles)),
+                Jueves: JSON.parse(JSON.stringify(rutinaSemanalState.Jueves || base.Jueves)),
+                Viernes: JSON.parse(JSON.stringify(rutinaSemanalState.Viernes || base.Viernes)),
+                Sábado: JSON.parse(JSON.stringify(rutinaSemanalState.Sábado || base.Sábado)),
+                Domingo: JSON.parse(JSON.stringify(rutinaSemanalState.Domingo || base.Domingo))
+            };
+
+            const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+            dias.forEach(d => {
+                if (!semObj[d]) semObj[d] = { descanso: false, materias: [] };
+                (semObj[d].materias || []).forEach(m => { m.done = false; });
+            });
+
+            // Si ya había marcas previas en el cuadrante para esa semana, sincronizarlas hacia la plantilla
+            if (regCuad) {
+                sincronizarCuadranteHaciaSemanaObj(semObj, regCuad);
+            }
+            return semObj;
+        }
+
+        function sincronizarCuadranteHaciaSemanaObj(semObj, regCuad) {
+            if (!semObj || !regCuad) return;
+            const diasLV = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+            diasLV.forEach(d => {
+                const checks = regCuad.dias?.[d] || [];
+                const mats = semObj[d]?.materias || [];
+                checks.forEach((isDone, bIdx) => {
+                    const target = mats.find((m, idx) => {
+                        const match = (m.bloque || '').match(/(?:Bloque|B)\s*(\d+)/i);
+                        return match ? (parseInt(match[1], 10) - 1 === bIdx) : (idx === bIdx);
+                    });
+                    if (target) target.done = !!isDone;
+                });
+            });
+
+            if (Array.isArray(regCuad.finde)) {
+                const matsSab = semObj["Sábado"]?.materias || [];
+                const matsDom = semObj["Domingo"]?.materias || [];
+                if (regCuad.finde[0]) {
+                    if (matsSab[0]) matsSab[0].done = !!regCuad.finde[0].done;
+                    if (matsSab[1]) matsSab[1].done = !!regCuad.finde[0].done;
+                }
+                if (regCuad.finde[1]) {
+                    if (matsDom[0]) matsDom[0].done = !!regCuad.finde[1].done;
+                    if (matsDom[1]) matsDom[1].done = !!regCuad.finde[1].done;
+                }
+                if (regCuad.finde[2]) {
+                    if (matsSab[2]) matsSab[2].done = !!regCuad.finde[2].done;
+                    if (matsDom[2]) matsDom[2].done = !!regCuad.finde[2].done;
+                }
+                if (regCuad.finde[3] && matsSab[3]) {
+                    matsSab[3].done = !!regCuad.finde[3].done;
+                }
+                if (regCuad.finde[4] && matsDom[3]) {
+                    matsDom[3].done = !!regCuad.finde[4].done;
+                }
+            }
+        }
+
+        function asegurarSemanaRutina(mondayStr) {
+            if (!rutinaSemanalState.semanas || typeof rutinaSemanalState.semanas !== 'object') {
+                rutinaSemanalState.semanas = {};
+            }
+            if (!rutinaSemanalState.semanas[mondayStr]) {
+                rutinaSemanalState.semanas[mondayStr] = crearDatosSemanaDesdePlantilla(mondayStr);
+                localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            }
+            return rutinaSemanalState.semanas[mondayStr];
+        }
+
+        function obtenerSemanaRutinaActual() {
+            const mondayStr = formatDateLocal(rutinaWeekCursor);
+            return asegurarSemanaRutina(mondayStr);
+        }
+
+        // Migración automática si el usuario tenía datos previos
         (function migrarRutinaAntiguaSiProcede() {
             const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
             let huboCambios = false;
@@ -12266,47 +12393,66 @@ if (parsed.fechaBackup) {
                         : m);
                 }
             });
+
+            if (!rutinaSemanalState.semanas || typeof rutinaSemanalState.semanas !== 'object') {
+                rutinaSemanalState.semanas = {};
+                const curMonday = formatDateLocal(rutinaWeekCursor);
+                const semInicial = {
+                    cicloActivo: rutinaSemanalState.cicloActivo || "1",
+                    findeActivo: rutinaSemanalState.findeActivo || "1"
+                };
+                dias.forEach(d => {
+                    semInicial[d] = JSON.parse(JSON.stringify(rutinaSemanalState[d]));
+                });
+                rutinaSemanalState.semanas[curMonday] = semInicial;
+                huboCambios = true;
+            }
+
             if (huboCambios) {
                 localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             }
-
-            // Migrar datos antiguos de cuadranteCiclosState (sem-1..sem-4) a cuadranteMesesState por lunes ISO si no existen aún
-            const mapaAntiguo = {
-                "sem-1": { monday: "2026-11-30", ciclo: "1" },
-                "sem-2": { monday: "2026-12-07", ciclo: "2" },
-                "sem-3": { monday: "2026-12-14", ciclo: "3" },
-                "sem-4": { monday: "2026-12-21", ciclo: "4" }
-            };
-            let migCuad = false;
-            if (Array.isArray(cuadranteCiclosState)) {
-                cuadranteCiclosState.forEach(sem => {
-                    const info = mapaAntiguo[sem.id];
-                    if (info && !cuadranteMesesState[info.monday]) {
-                        cuadranteMesesState[info.monday] = {
-                            ciclo: info.ciclo,
-                            dias: sem.dias || {
-                                Lunes: [false, false, false, false],
-                                Martes: [false, false, false, false],
-                                Miércoles: [false, false, false, false],
-                                Jueves: [false, false, false, false],
-                                Viernes: [false, false, false, false]
-                            },
-                            finde: sem.finde || [
-                                { id: "f-1", label: "Sup. 1-2", done: false },
-                                { id: "f-2", label: "Sup. 3-4", done: false },
-                                { id: "f-3", label: "2 Test 70", done: false },
-                                { id: "f-4", label: "Tema CAM 1", done: false },
-                                { id: "f-5", label: "Tema CAM 2", done: false }
-                            ]
-                        };
-                        migCuad = true;
-                    }
-                });
-            }
-            if (migCuad) {
-                localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
-            }
         })();
+
+        function navegarSemanaRutina(dir) {
+            rutinaWeekCursor.setDate(rutinaWeekCursor.getDate() + (dir * 7));
+            renderRutinaSemanal();
+        }
+
+        function irASemanaHoyRutina() {
+            rutinaWeekCursor = obtenerLunesDeFecha(new Date());
+            renderRutinaSemanal();
+        }
+
+        function copiarEstructuraDesdeSemanaAnterior() {
+            const curMondayStr = formatDateLocal(rutinaWeekCursor);
+            const prevMonday = new Date(rutinaWeekCursor);
+            prevMonday.setDate(prevMonday.getDate() - 7);
+            const prevMondayStr = formatDateLocal(prevMonday);
+
+            if (!rutinaSemanalState.semanas || !rutinaSemanalState.semanas[prevMondayStr]) {
+                showToast("Rutina", "No hay una semana anterior registrada para heredar.");
+                return;
+            }
+
+            requestConfirmation(
+                "Heredar Estructura de Semana Anterior",
+                `¿Deseas copiar la configuración de bloques de la semana anterior (${prevMondayStr}) a esta semana (${curMondayStr}) manteniendo las casillas desmarcadas?`,
+                function() {
+                    const prevData = rutinaSemanalState.semanas[prevMondayStr];
+                    const clon = JSON.parse(JSON.stringify(prevData));
+                    const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+                    dias.forEach(d => {
+                        if (clon[d] && Array.isArray(clon[d].materias)) {
+                            clon[d].materias.forEach(m => { m.done = false; });
+                        }
+                    });
+                    rutinaSemanalState.semanas[curMondayStr] = clon;
+                    localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+                    renderRutinaSemanal();
+                    showToast("Rutina", "Estructura heredada de la semana anterior.");
+                }
+            );
+        }
 
         function cambiarSubvistaRutina(subvista) {
             subvistaRutinaActual = subvista;
@@ -12328,6 +12474,7 @@ if (parsed.fechaBackup) {
                 if (subvista === 'semanal') controles.classList.remove('hidden');
                 else controles.classList.add('hidden');
             }
+            if (subvista === 'semanal') renderRutinaSemanal();
             if (subvista === 'cuadrante') renderCuadranteCiclos();
             if (subvista === 'quirurgico') renderChecklistQuirurgico();
             if (subvista === 'leyenda') renderLeyendaBase();
@@ -12335,13 +12482,34 @@ if (parsed.fechaBackup) {
         }
 
         function cambiarCicloActivoRutina(val) {
+            const mondayStr = formatDateLocal(rutinaWeekCursor);
+            const semData = obtenerSemanaRutinaActual();
+            semData.cicloActivo = String(val);
             rutinaSemanalState.cicloActivo = String(val);
+
+            const diasLV = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+            diasLV.forEach(d => {
+                normalizarDiaRutina(d);
+                const b2 = semData[d].materias.find(m => m.isCicloB2 !== undefined || /^Bloque\s*2$/i.test((m.bloque || '').trim()));
+                if (b2) {
+                    b2.isCicloB2 = true;
+                    delete b2.cicloOrigen;
+                }
+            });
+
+            // Sincronizar ciclo seleccionado con el Cuadrante Mensual para esa semana real
+            const regCuad = asegurarRegistroSemanaCuadrante(mondayStr, 1);
+            regCuad.ciclo = String(val);
+            localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
+
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             renderRutinaSemanal();
-            showToast("Rutina", `Bloque 2 cambiado a Ciclo ${val}.`);
+            showToast("Rutina", `Bloque 2 de esta semana cambiado a Ciclo ${val}.`);
         }
 
         function cambiarFindeActivoRutina(val) {
+            const semData = obtenerSemanaRutinaActual();
+            semData.findeActivo = String(val);
             rutinaSemanalState.findeActivo = String(val);
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             renderRutinaSemanal();
@@ -12350,32 +12518,55 @@ if (parsed.fechaBackup) {
         }
 
         function restaurarPlanPdfPorDefecto() {
+            const mondayStr = formatDateLocal(rutinaWeekCursor);
             requestConfirmation(
-                "Cargar Plan PDF (AGE + CAM)",
-                "¿Deseas cargar la programación completa del PDF (Bloques 1-4 de 210 min L-V, ciclos rotatorios y planificación de fines de semana CAM)?",
+                "Cargar Plan PDF en esta Semana",
+                `¿Deseas cargar la programación completa del PDF (Bloques 1-4 de 210 min L-V y fin de semana CAM) en la semana del ${mondayStr}?`,
                 function() {
-                    rutinaSemanalState = crearRutinaPdfPorDefecto();
+                    const base = crearRutinaPdfPorDefecto();
+                    if (!rutinaSemanalState.ciclosB2) rutinaSemanalState.ciclosB2 = base.ciclosB2;
+                    if (!rutinaSemanalState.findesCam) rutinaSemanalState.findesCam = base.findesCam;
+                    if (!rutinaSemanalState.semanas) rutinaSemanalState.semanas = {};
+
+                    const semNueva = {
+                        cicloActivo: base.cicloActivo,
+                        findeActivo: base.findeActivo,
+                        Lunes: base.Lunes,
+                        Martes: base.Martes,
+                        Miércoles: base.Miércoles,
+                        Jueves: base.Jueves,
+                        Viernes: base.Viernes,
+                        Sábado: base.Sábado,
+                        Domingo: base.Domingo
+                    };
+                    rutinaSemanalState.semanas[mondayStr] = semNueva;
                     localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
                     renderRutinaSemanal();
-                    showToast("Plan PDF", "Programación AGE + CAM cargada en tu Rutina Fija Semanal.");
+                    showToast("Plan PDF", "Programación AGE + CAM cargada en la semana visible.");
                 }
             );
         }
 
         function resetearChecksRutinaSemanal() {
+            const mondayStr = formatDateLocal(rutinaWeekCursor);
+            const semData = obtenerSemanaRutinaActual();
             const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
             dias.forEach(d => {
                 normalizarDiaRutina(d);
-                rutinaSemanalState[d].materias.forEach(m => m.done = false);
+                semData[d].materias.forEach((m, mIdx) => {
+                    m.done = false;
+                    sincronizarBloqueRutinaConCuadrante(d, mIdx, m, mondayStr);
+                });
             });
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             renderRutinaSemanal();
-            showToast("Rutina", "Casillas semanales desmarcadas para iniciar un nuevo ciclo.");
+            showToast("Rutina", "Casillas de esta semana desmarcadas y sincronizadas con el cuadrante.");
         }
 
-        function obtenerTextoVisibleMateriaRutina(dia, matObj) {
-            const ciclo = rutinaSemanalState.cicloActivo || "1";
-            const finde = rutinaSemanalState.findeActivo || "1";
+        function obtenerTextoVisibleMateriaRutina(dia, matObj, semDataParam) {
+            const semData = semDataParam || obtenerSemanaRutinaActual();
+            const ciclo = semData.cicloActivo || rutinaSemanalState.cicloActivo || "1";
+            const finde = semData.findeActivo || rutinaSemanalState.findeActivo || "1";
             if (matObj.isCicloB2 && rutinaSemanalState.ciclosB2 && rutinaSemanalState.ciclosB2[ciclo] && rutinaSemanalState.ciclosB2[ciclo][dia]) {
                 return rutinaSemanalState.ciclosB2[ciclo][dia];
             }
@@ -12417,26 +12608,27 @@ if (parsed.fechaBackup) {
 
             const { dia: origenDia, mIdx: origenIdx } = draggedRutinaData;
             const esCopia = (e.ctrlKey || e.altKey);
+            const semData = obtenerSemanaRutinaActual();
 
             normalizarDiaRutina(origenDia);
             normalizarDiaRutina(targetDia);
 
             if (esCopia) {
-                const materiaOriginal = rutinaSemanalState[origenDia].materias[origenIdx];
+                const materiaOriginal = semData[origenDia].materias[origenIdx];
                 if (materiaOriginal) {
                     const copia = JSON.parse(JSON.stringify(materiaOriginal));
                     copia.id = `r-copy-${Date.now()}`;
                     copia.done = false;
-                    rutinaSemanalState[targetDia].materias.push(copia);
+                    semData[targetDia].materias.push(copia);
                     localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
                     renderRutinaSemanal();
                     showToast("Rutina", `Bloque duplicado a ${targetDia}.`);
                 }
             } else {
                 if (origenDia === targetDia) return;
-                const materia = rutinaSemanalState[origenDia].materias.splice(origenIdx, 1)[0];
+                const materia = semData[origenDia].materias.splice(origenIdx, 1)[0];
                 if (materia) {
-                    rutinaSemanalState[targetDia].materias.push(materia);
+                    semData[targetDia].materias.push(materia);
                     localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
                     renderRutinaSemanal();
                     showToast("Rutina", `Bloque movido a ${targetDia}.`);
@@ -12451,10 +12643,35 @@ if (parsed.fechaBackup) {
             if (!container) return;
             container.innerHTML = '';
 
+            const mondayDate = new Date(rutinaWeekCursor);
+            const sundayDate = new Date(mondayDate);
+            sundayDate.setDate(mondayDate.getDate() + 6);
+            const mondayStr = formatDateLocal(mondayDate);
+            const todayStr = formatDateLocal(new Date());
+            const esSemanaActual = (todayStr >= mondayStr && todayStr <= formatDateLocal(sundayDate));
+
+            const semData = asegurarSemanaRutina(mondayStr);
+
+            // Actualizar cabecera de semana real
+            const tituloRango = document.getElementById('rutina-semana-rango-titulo');
+            const subtituloRango = document.getElementById('rutina-semana-subtitulo');
+            if (tituloRango) {
+                const mesIni = obtenerMesCorto(mondayDate);
+                const mesFin = obtenerMesCorto(sundayDate);
+                const txtRango = (mesIni === mesFin)
+                    ? `Semana del ${mondayDate.getDate()} al ${sundayDate.getDate()} ${mesFin} ${sundayDate.getFullYear()}`
+                    : `Semana del ${mondayDate.getDate()} ${mesIni} al ${sundayDate.getDate()} ${mesFin} ${sundayDate.getFullYear()}`;
+                tituloRango.innerText = txtRango;
+            }
+            if (subtituloRango) {
+                const cicloNum = semData.cicloActivo || "1";
+                subtituloRango.innerHTML = `${esSemanaActual ? '<span class="bg-indigo-600 text-white px-1.5 py-0.2 rounded mr-1">SEMANA ACTUAL</span>' : ''}Ciclo ${cicloNum} activo`;
+            }
+
             const selCiclo = document.getElementById('select-ciclo-b2');
-            if (selCiclo) selCiclo.value = rutinaSemanalState.cicloActivo || "1";
+            if (selCiclo) selCiclo.value = semData.cicloActivo || "1";
             const selFinde = document.getElementById('select-finde-rutina');
-            if (selFinde) selFinde.value = rutinaSemanalState.findeActivo || "1";
+            if (selFinde) selFinde.value = semData.findeActivo || "1";
 
             const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
             let totalGlobal = 0;
@@ -12462,9 +12679,15 @@ if (parsed.fechaBackup) {
 
             dias.forEach((dia, diaIdx) => {
                 normalizarDiaRutina(dia);
-                const dataDia = rutinaSemanalState[dia];
+                const dataDia = semData[dia];
                 const esDescanso = !!dataDia.descanso;
                 const materias = dataDia.materias || [];
+
+                const diaObj = new Date(mondayDate);
+                diaObj.setDate(mondayDate.getDate() + diaIdx);
+                const diaFechaStr = formatDateLocal(diaObj);
+                const esHoy = (diaFechaStr === todayStr);
+                const etiquetaFechaCorta = `${diaObj.getDate()} ${obtenerMesCorto(diaObj)}`;
 
                 const totalDia = esDescanso ? 0 : materias.length;
                 const hechosDia = esDescanso ? 0 : materias.filter(m => m.done).length;
@@ -12478,9 +12701,10 @@ if (parsed.fechaBackup) {
                     headerColor = "bg-emerald-50 text-emerald-800 border-emerald-200";
                 }
                 let cardOpacity = esDescanso ? "opacity-65 bg-slate-50/60" : "bg-white";
+                let ringHoy = esHoy ? "ring-2 ring-indigo-400 border-indigo-400" : "border-slate-200";
 
                 const card = document.createElement('div');
-                card.className = `${cardOpacity} border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between transition-all rutina-drop-zone`;
+                card.className = `${cardOpacity} border ${ringHoy} rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between transition-all rutina-drop-zone`;
                 card.setAttribute("ondragover", "onRutinaDragOver(event)");
                 card.setAttribute("ondragleave", "onRutinaDragLeave(event)");
                 card.setAttribute("ondrop", `onRutinaDrop(event, '${dia}')`);
@@ -12488,15 +12712,28 @@ if (parsed.fechaBackup) {
                 card.innerHTML = `
                     <div>
                         <div class="p-3.5 border-b flex justify-between items-center ${headerColor}">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-black uppercase tracking-wider">${dia}</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <div>
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-xs font-black uppercase tracking-wider">${dia}</span>
+                                        ${esHoy ? '<span class="text-[8px] font-black bg-indigo-600 text-white px-1.5 py-0.2 rounded-full">HOY</span>' : ''}
+                                    </div>
+                                    <span class="text-[9px] font-mono font-bold opacity-75 block">${etiquetaFechaCorta}</span>
+                                </div>
                                 <button type="button" onclick="toggleDescansoRutina('${dia}')" class="text-[8px] font-extrabold uppercase py-0.5 px-1.5 rounded-md border transition-all ${esDescanso ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white/80 hover:bg-white text-slate-500 border-slate-200'}">
                                     ${esDescanso ? '🛌 Descanso' : '⚡ Lectivo'}
                                 </button>
                             </div>
-                            <span class="text-[9px] font-black font-mono bg-white/80 py-0.5 px-2 rounded-md border border-slate-200/60">
-                                ${esDescanso ? 'Libre' : `${hechosDia}/${totalDia}`}
-                            </span>
+                            <div class="flex items-center gap-1.5">
+                                ${!esDescanso ? `
+                                <button type="button" onclick="volcarDiaRutinaAPlanificador('${dia}')" class="text-[9px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white py-0.5 px-2 rounded-md shadow-2xs flex items-center gap-1 transition-all" title="Volcar ${dia} (${etiquetaFechaCorta}) al Planificador Semanal">
+                                    <i class="fa-solid fa-calendar-plus text-[8px]"></i> Volcar
+                                </button>
+                                ` : ''}
+                                <span class="text-[9px] font-black font-mono bg-white/80 py-0.5 px-2 rounded-md border border-slate-200/60">
+                                    ${esDescanso ? 'Libre' : `${hechosDia}/${totalDia}`}
+                                </span>
+                            </div>
                         </div>
                         ${!esDescanso ? `
                         <div class="w-full bg-slate-100 h-1">
@@ -12512,7 +12749,7 @@ if (parsed.fechaBackup) {
                                 : (materias.length === 0 
                                     ? '<p class="text-[10px] text-slate-400 italic py-2">Sin bloques asignados para este día.</p>' 
                                     : materias.map((mat, mIdx) => {
-                                        const tituloMostrado = obtenerTextoVisibleMateriaRutina(dia, mat);
+                                        const tituloMostrado = obtenerTextoVisibleMateriaRutina(dia, mat, semData);
                                         const badgeColor = mat.isCicloB2
                                             ? 'bg-purple-50 text-purple-700 border-purple-200'
                                             : (mat.isFindeCam ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200');
@@ -12522,13 +12759,13 @@ if (parsed.fechaBackup) {
                                              ondragend="onRutinaDragEnd(event)"
                                              class="p-2.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing group ${mat.done ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-50/80 hover:bg-white border-slate-200/80 hover:border-slate-300 shadow-2xs'}">
                                             <div class="flex items-start gap-2">
-                                                <button type="button" onclick="toggleDoneMateriaRutina('${dia}', ${mIdx})" class="mt-0.5 shrink-0 text-sm transition-transform active:scale-90" title="Marcar o desmarcar bloque">
+                                                <button type="button" onclick="toggleDoneMateriaRutina('${dia}', ${mIdx})" class="mt-0.5 shrink-0 text-sm transition-transform active:scale-90" title="Marcar o desmarcar bloque (sincronizado con Cuadrante)">
                                                     <i class="${mat.done ? 'fa-solid fa-square-check text-emerald-600' : 'fa-regular fa-square text-slate-300 hover:text-indigo-600'}"></i>
                                                 </button>
                                                 <div class="flex-1 min-w-0 space-y-1">
                                                     <div class="flex items-center justify-between gap-1 flex-wrap">
                                                         <div class="flex items-center gap-1 flex-wrap">
-                                                            ${mat.bloque ? `<span class="text-[8px] font-black uppercase px-1.5 py-0.2 rounded border font-mono ${badgeColor}">${mat.bloque}</span>` : ''}
+                                                            ${mat.bloque ? `<span class="text-[8px] font-black uppercase px-1.5 py-0.2 rounded border font-mono ${badgeColor}">${mat.bloque}${mat.cicloOrigen ? ` · C${mat.cicloOrigen}` : ''}</span>` : ''}
                                                             ${mat.tiempo ? `<span class="text-[8px] font-bold px-1.5 py-0.2 rounded bg-white border border-slate-200 text-slate-500 font-mono"><i class="fa-regular fa-clock text-[7px] mr-0.5"></i>${mat.tiempo}</span>` : ''}
                                                         </div>
                                                         <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100">
@@ -12571,38 +12808,93 @@ if (parsed.fechaBackup) {
         }
 
         function normalizarDiaRutina(dia) {
-            if (!rutinaSemanalState[dia]) {
-                rutinaSemanalState[dia] = { descanso: false, materias: [] };
-            } else if (Array.isArray(rutinaSemanalState[dia])) {
-                const esDesc = dia === "Domingo" && rutinaSemanalState[dia].some(m => typeof m === 'string' && m.toLowerCase().includes('descanso'));
-                rutinaSemanalState[dia] = {
+            const semData = obtenerSemanaRutinaActual();
+            if (!semData[dia]) {
+                semData[dia] = { descanso: false, materias: [] };
+            } else if (Array.isArray(semData[dia])) {
+                const esDesc = dia === "Domingo" && semData[dia].some(m => typeof m === 'string' && m.toLowerCase().includes('descanso'));
+                semData[dia] = {
                     descanso: esDesc,
-                    materias: rutinaSemanalState[dia].map((m, i) => typeof m === 'string'
+                    materias: semData[dia].map((m, i) => typeof m === 'string'
                         ? { id: `norm-${dia}-${i}`, bloque: `B${i+1}`, tiempo: '', titulo: m, detalle: '', done: false }
                         : m)
                 };
             }
         }
 
+        function sincronizarBloqueRutinaConCuadrante(dia, mIdx, item, explicitMondayStr) {
+            const mondayStr = explicitMondayStr || formatDateLocal(rutinaWeekCursor);
+            const semData = asegurarSemanaRutina(mondayStr);
+            const reg = asegurarRegistroSemanaCuadrante(mondayStr, 1);
+            const diasLV = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+
+            if (diasLV.includes(dia)) {
+                let bIdx = mIdx;
+                const match = (item.bloque || '').match(/(?:Bloque|B)\s*(\d+)/i);
+                if (match) {
+                    bIdx = parseInt(match[1], 10) - 1;
+                }
+                if (bIdx >= 0 && bIdx < 4 && reg.dias && Array.isArray(reg.dias[dia])) {
+                    reg.dias[dia][bIdx] = !!item.done;
+                }
+            } else if (dia === "Sábado" && reg.finde) {
+                const matsSab = semData["Sábado"]?.materias || [];
+                if (mIdx === 0 || mIdx === 1) {
+                    const s1 = matsSab[0] ? !!matsSab[0].done : false;
+                    const s2 = matsSab[1] ? !!matsSab[1].done : true;
+                    if (reg.finde[0]) reg.finde[0].done = (s1 && s2);
+                } else if (mIdx === 2) {
+                    const matsDom = semData["Domingo"]?.materias || [];
+                    const tSab = !!item.done;
+                    const tDom = matsDom[2] ? !!matsDom[2].done : true;
+                    if (reg.finde[2]) reg.finde[2].done = (tSab && tDom);
+                } else if (mIdx === 3) {
+                    if (reg.finde[3]) reg.finde[3].done = !!item.done;
+                }
+            } else if (dia === "Domingo" && reg.finde) {
+                const matsDom = semData["Domingo"]?.materias || [];
+                if (mIdx === 0 || mIdx === 1) {
+                    const d1 = matsDom[0] ? !!matsDom[0].done : false;
+                    const d2 = matsDom[1] ? !!matsDom[1].done : true;
+                    if (reg.finde[1]) reg.finde[1].done = (d1 && d2);
+                } else if (mIdx === 2) {
+                    const matsSab = semData["Sábado"]?.materias || [];
+                    const tSab = matsSab[2] ? !!matsSab[2].done : true;
+                    const tDom = !!item.done;
+                    if (reg.finde[2]) reg.finde[2].done = (tSab && tDom);
+                } else if (mIdx === 3) {
+                    if (reg.finde[4]) reg.finde[4].done = !!item.done;
+                }
+            }
+
+            localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
+            if (subvistaRutinaActual === 'cuadrante') {
+                renderCuadranteCiclos();
+            }
+        }
+
         function toggleDoneMateriaRutina(dia, mIdx) {
             normalizarDiaRutina(dia);
-            const item = rutinaSemanalState[dia].materias[mIdx];
+            const semData = obtenerSemanaRutinaActual();
+            const item = semData[dia].materias[mIdx];
             if (!item) return;
             item.done = !item.done;
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            sincronizarBloqueRutinaConCuadrante(dia, mIdx, item, formatDateLocal(rutinaWeekCursor));
             renderRutinaSemanal();
         }
 
         function abrirModalEditarBloqueRutina(dia, mIdx) {
             normalizarDiaRutina(dia);
-            const item = rutinaSemanalState[dia].materias[mIdx];
+            const semData = obtenerSemanaRutinaActual();
+            const item = semData[dia].materias[mIdx];
             if (!item) return;
 
             document.getElementById('edit-rutina-dia').value = dia;
             document.getElementById('edit-rutina-idx').value = mIdx;
             document.getElementById('edit-rutina-etiqueta').value = item.bloque || '';
             document.getElementById('edit-rutina-tiempo').value = item.tiempo || '';
-            document.getElementById('edit-rutina-titulo').value = obtenerTextoVisibleMateriaRutina(dia, item);
+            document.getElementById('edit-rutina-titulo').value = obtenerTextoVisibleMateriaRutina(dia, item, semData);
             document.getElementById('edit-rutina-detalle').value = item.detalle || '';
 
             const modal = document.getElementById('modal-editar-bloque-rutina');
@@ -12624,7 +12916,8 @@ if (parsed.fechaBackup) {
             const dia = document.getElementById('edit-rutina-dia').value;
             const mIdx = parseInt(document.getElementById('edit-rutina-idx').value, 10);
             normalizarDiaRutina(dia);
-            const item = rutinaSemanalState[dia].materias[mIdx];
+            const semData = obtenerSemanaRutinaActual();
+            const item = semData[dia].materias[mIdx];
             if (!item) return;
 
             const nuevoBloque = document.getElementById('edit-rutina-etiqueta').value.trim();
@@ -12642,8 +12935,8 @@ if (parsed.fechaBackup) {
             item.titulo = nuevoTitulo;
             item.detalle = nuevoDetalle;
 
-            const ciclo = rutinaSemanalState.cicloActivo || "1";
-            const finde = rutinaSemanalState.findeActivo || "1";
+            const ciclo = semData.cicloActivo || "1";
+            const finde = semData.findeActivo || "1";
             if (item.isCicloB2 && rutinaSemanalState.ciclosB2 && rutinaSemanalState.ciclosB2[ciclo]) {
                 rutinaSemanalState.ciclosB2[ciclo][dia] = nuevoTitulo;
             }
@@ -12660,10 +12953,11 @@ if (parsed.fechaBackup) {
 
         function toggleDescansoRutina(dia) {
             normalizarDiaRutina(dia);
-            rutinaSemanalState[dia].descanso = !rutinaSemanalState[dia].descanso;
+            const semData = obtenerSemanaRutinaActual();
+            semData[dia].descanso = !semData[dia].descanso;
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             renderRutinaSemanal();
-            showToast("Rutina", `${dia} marcado como ${rutinaSemanalState[dia].descanso ? 'descanso' : 'lectivo'}.`);
+            showToast("Rutina", `${dia} marcado como ${semData[dia].descanso ? 'descanso' : 'lectivo'}.`);
         }
 
         function agregarMateriaRutina(dia, diaIdx) {
@@ -12677,8 +12971,9 @@ if (parsed.fechaBackup) {
             if (!valor) return;
             
             normalizarDiaRutina(dia);
-            const numBloque = rutinaSemanalState[dia].materias.length + 1;
-            rutinaSemanalState[dia].materias.push({
+            const semData = obtenerSemanaRutinaActual();
+            const numBloque = semData[dia].materias.length + 1;
+            semData[dia].materias.push({
                 id: `r-custom-${Date.now()}`,
                 bloque: `Bloque ${numBloque}`,
                 tiempo: tiempo,
@@ -12694,8 +12989,9 @@ if (parsed.fechaBackup) {
 
         function eliminarMateriaRutina(dia, idx) {
             normalizarDiaRutina(dia);
-            if (rutinaSemanalState[dia].materias) {
-                rutinaSemanalState[dia].materias.splice(idx, 1);
+            const semData = obtenerSemanaRutinaActual();
+            if (semData[dia].materias) {
+                semData[dia].materias.splice(idx, 1);
                 localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
                 renderRutinaSemanal();
             }
@@ -12707,21 +13003,76 @@ if (parsed.fechaBackup) {
             localStorage.setItem('c1_cuadrante_ciclos_v1', JSON.stringify(cuadranteCiclosState));
             localStorage.setItem('c1_checklist_supuestos_v1', JSON.stringify(checklistSupuestosState));
             localStorage.setItem('c1_leyenda_base_v1', JSON.stringify(leyendaBaseState));
-            showToast("Rutina", "Toda la programación semanal, cuadrante, checklist y leyendas guardados.");
+            showToast("Rutina", "Toda la programación por semanas reales, cuadrante, checklist y leyendas guardados.");
+        }
+
+        function volcarDiaRutinaAPlanificador(diaNombre) {
+            normalizarDiaRutina(diaNombre);
+            const semData = obtenerSemanaRutinaActual();
+            const configDia = semData[diaNombre];
+            if (!configDia || configDia.descanso) {
+                showToast("Rutina", `${diaNombre} está marcado como descanso.`);
+                return;
+            }
+            const materiasDelDia = configDia.materias || [];
+            if (materiasDelDia.length === 0) {
+                showToast("Rutina", `No hay bloques configurados para ${diaNombre}.`);
+                return;
+            }
+
+            const diasClave = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+            const diaIdx = diasClave.indexOf(diaNombre);
+            if (diaIdx === -1) return;
+
+            const mondayDate = new Date(rutinaWeekCursor);
+            const diaFecha = new Date(mondayDate);
+            diaFecha.setDate(mondayDate.getDate() + diaIdx);
+            const fechaStr = formatDateLocal(diaFecha);
+
+            let tareasAñadidas = 0;
+            materiasDelDia.forEach((matObj) => {
+                const tituloReal = obtenerTextoVisibleMateriaRutina(diaNombre, matObj, semData);
+                const prefijo = [matObj.bloque, matObj.tiempo].filter(Boolean).join(' · ');
+                const nombreFinal = prefijo ? `[${prefijo}] ${tituloReal}` : tituloReal;
+
+                const yaExiste = appState.planificacion.some(p => p.date === fechaStr && p.name === nombreFinal);
+                if (!yaExiste) {
+                    appState.planificacion.push({
+                        id: `Rutina-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                        type: 'estudio',
+                        name: nombreFinal,
+                        subtitle: matObj.detalle || 'Rutina Fija Semanal',
+                        date: fechaStr,
+                        completed: !!matObj.done
+                    });
+                    tareasAñadidas++;
+                }
+            });
+
+            localStorage.setItem('c1_age_planif_v2', JSON.stringify(appState.planificacion));
+            renderAllViews();
+            if (tareasAñadidas > 0) {
+                showToast("Planificador", `${diaNombre} (${fechaStr}): ${tareasAñadidas} bloque(s) volcados.`);
+            } else {
+                showToast("Planificador", `Los bloques de ${diaNombre} (${fechaStr}) ya estaban agendados.`);
+            }
         }
 
         function volcarRutinaASemanaActual() {
+            const mondayDate = new Date(rutinaWeekCursor);
+            const mondayStr = formatDateLocal(mondayDate);
+            const semData = obtenerSemanaRutinaActual();
+
             requestConfirmation(
-                "Volcar Rutina Semanal",
-                "¿Deseas volcar los bloques lectivos activos (incluyendo el ciclo B2 y finde CAM seleccionados) a la semana que tienes abierta en el planificador?",
+                "Volcar Semana al Planificador",
+                `¿Deseas volcar todos los bloques lectivos de esta semana (${mondayStr}) a sus días reales en el Planificador Semanal?`,
                 function() {
                     const diasClave = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
-                    const mondayDate = new Date(appState.currentWeekStart);
                     let tareasAñadidas = 0;
 
                     diasClave.forEach((diaNombre, idx) => {
                         normalizarDiaRutina(diaNombre);
-                        const configDia = rutinaSemanalState[diaNombre];
+                        const configDia = semData[diaNombre];
                         if (configDia.descanso) return;
 
                         const materiasDelDia = configDia.materias || [];
@@ -12731,7 +13082,7 @@ if (parsed.fechaBackup) {
                             const fechaStr = formatDateLocal(diaFecha);
 
                             materiasDelDia.forEach((matObj) => {
-                                const tituloReal = obtenerTextoVisibleMateriaRutina(diaNombre, matObj);
+                                const tituloReal = obtenerTextoVisibleMateriaRutina(diaNombre, matObj, semData);
                                 const prefijo = [matObj.bloque, matObj.tiempo].filter(Boolean).join(' · ');
                                 const nombreFinal = prefijo ? `[${prefijo}] ${tituloReal}` : tituloReal;
 
@@ -12753,7 +13104,7 @@ if (parsed.fechaBackup) {
 
                     localStorage.setItem('c1_age_planif_v2', JSON.stringify(appState.planificacion));
                     renderAllViews();
-                    showToast("Planificador", `¡Listo! Se han cargado ${tareasAñadidas} bloques en tu semana actual.`);
+                    showToast("Planificador", `¡Listo! Se han cargado ${tareasAñadidas} bloques en la semana del ${mondayStr}.`);
                 }
             );
         }
@@ -12777,8 +13128,7 @@ if (parsed.fechaBackup) {
             const primerDiaMes = new Date(year, month, 1);
             const ultimoDiaMes = new Date(year, month + 1, 0);
 
-            // Retroceder al Lunes de la semana natural en la que cae el día 1 del mes
-            const dayOfWeek = primerDiaMes.getDay(); // 0=Dom, 1=Lun...
+            const dayOfWeek = primerDiaMes.getDay();
             const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
             let cursorLunes = new Date(primerDiaMes);
             cursorLunes.setDate(primerDiaMes.getDate() + diffToMonday);
@@ -12811,7 +13161,11 @@ if (parsed.fechaBackup) {
 
         function asegurarRegistroSemanaCuadrante(mondayStr, numSemanaDefault) {
             if (!cuadranteMesesState[mondayStr]) {
-                const cicloDefault = String(((numSemanaDefault - 1) % 4) + 1);
+                const refLunes = parseDateLocal("2026-11-30");
+                const curLunes = parseDateLocal(mondayStr);
+                const diffWeeks = Math.round((curLunes - refLunes) / (7 * 24 * 60 * 60 * 1000));
+                const cicloDefault = String((((diffWeeks % 4) + 4) % 4) + 1);
+
                 const findeDefault = FINDES_PROGRAMACION_CAM[cicloDefault] || FINDES_PROGRAMACION_CAM["1"];
                 const cam1Default = findeDefault.sabadoCam.split(':')[1]?.split('(')[0]?.trim() || `Tema CAM A (Ciclo ${cicloDefault})`;
                 const cam2Default = findeDefault.domingoCam.split(':')[1]?.split('(')[0]?.trim() || `Tema CAM B (Ciclo ${cicloDefault})`;
@@ -12833,6 +13187,23 @@ if (parsed.fechaBackup) {
                         { id: `f-${mondayStr}-5`, label: cam2Default, done: false }
                     ]
                 };
+
+                // Si ya existía esa semana en rutinaSemanalState.semanas, reflejar sus marcas iniciales
+                if (rutinaSemanalState.semanas && rutinaSemanalState.semanas[mondayStr]) {
+                    const sObj = rutinaSemanalState.semanas[mondayStr];
+                    cuadranteMesesState[mondayStr].ciclo = String(sObj.cicloActivo || cicloDefault);
+                    const diasLV = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+                    diasLV.forEach(d => {
+                        const mats = sObj[d]?.materias || [];
+                        [0, 1, 2, 3].forEach(bIdx => {
+                            const m = mats.find((item, idx) => {
+                                const match = (item.bloque || '').match(/(?:Bloque|B)\s*(\d+)/i);
+                                return match ? (parseInt(match[1], 10) - 1 === bIdx) : (idx === bIdx);
+                            });
+                            if (m) cuadranteMesesState[mondayStr].dias[d][bIdx] = !!m.done;
+                        });
+                    });
+                }
             }
             return cuadranteMesesState[mondayStr];
         }
@@ -12893,7 +13264,7 @@ if (parsed.fechaBackup) {
                                 ${checks.map((c, bIdx) => `
                                     <button type="button" onclick="toggleCuadranteDia('${semInfo.mondayStr}', '${d}', ${bIdx})"
                                             class="h-6 rounded-md border text-[9px] font-mono font-black flex items-center justify-center transition-all ${c ? 'bg-emerald-500 text-white border-emerald-600 shadow-2xs' : 'bg-slate-50 hover:bg-indigo-50 text-slate-500 border-slate-300'}"
-                                            title="${d} · Bloque ${bIdx + 1}">
+                                            title="${d} · Bloque ${bIdx + 1} (sincronizado con Plantilla Semanal)">
                                         ${c ? '✓' : `B${bIdx + 1}`}
                                     </button>
                                 `).join('')}
@@ -12957,6 +13328,15 @@ if (parsed.fechaBackup) {
             const reg = asegurarRegistroSemanaCuadrante(mondayStr, 1);
             reg.ciclo = String(nuevoCiclo);
             localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
+
+            // Sincronizar también el ciclo de esa semana real en la Plantilla Semanal
+            const semData = asegurarSemanaRutina(mondayStr);
+            semData.cicloActivo = String(nuevoCiclo);
+            localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+
+            if (formatDateLocal(rutinaWeekCursor) === mondayStr) {
+                renderRutinaSemanal();
+            }
             renderCuadranteCiclos();
             showToast("Cuadrante", `Asignado Ciclo ${nuevoCiclo} a la semana del ${mondayStr}.`);
         }
@@ -12966,6 +13346,21 @@ if (parsed.fechaBackup) {
             if (!reg || !reg.dias[dia]) return;
             reg.dias[dia][bIdx] = !reg.dias[dia][bIdx];
             localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
+
+            // Sincronizar automáticamente con esa misma semana real en la Plantilla Semanal
+            const semData = asegurarSemanaRutina(mondayStr);
+            const mats = semData[dia]?.materias || [];
+            const targetMat = mats.find((m, idx) => {
+                const match = (m.bloque || '').match(/(?:Bloque|B)\s*(\d+)/i);
+                return match ? (parseInt(match[1], 10) - 1 === bIdx) : (idx === bIdx);
+            });
+            if (targetMat) {
+                targetMat.done = reg.dias[dia][bIdx];
+                localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            }
+            if (formatDateLocal(rutinaWeekCursor) === mondayStr) {
+                renderRutinaSemanal();
+            }
             renderCuadranteCiclos();
         }
 
@@ -12973,7 +13368,33 @@ if (parsed.fechaBackup) {
             const reg = asegurarRegistroSemanaCuadrante(mondayStr, 1);
             if (!reg || !reg.finde[fIdx]) return;
             reg.finde[fIdx].done = !reg.finde[fIdx].done;
+            const nuevoEstado = reg.finde[fIdx].done;
             localStorage.setItem('c1_cuadrante_meses_v1', JSON.stringify(cuadranteMesesState));
+
+            // Sincronizar bloques de Sábado / Domingo en esa semana real de la Plantilla Semanal
+            const semData = asegurarSemanaRutina(mondayStr);
+            const matsSab = semData["Sábado"]?.materias || [];
+            const matsDom = semData["Domingo"]?.materias || [];
+
+            if (fIdx === 0) {
+                if (matsSab[0]) matsSab[0].done = nuevoEstado;
+                if (matsSab[1]) matsSab[1].done = nuevoEstado;
+            } else if (fIdx === 1) {
+                if (matsDom[0]) matsDom[0].done = nuevoEstado;
+                if (matsDom[1]) matsDom[1].done = nuevoEstado;
+            } else if (fIdx === 2) {
+                if (matsSab[2]) matsSab[2].done = nuevoEstado;
+                if (matsDom[2]) matsDom[2].done = nuevoEstado;
+            } else if (fIdx === 3) {
+                if (matsSab[3]) matsSab[3].done = nuevoEstado;
+            } else if (fIdx === 4) {
+                if (matsDom[3]) matsDom[3].done = nuevoEstado;
+            }
+
+            localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            if (formatDateLocal(rutinaWeekCursor) === mondayStr) {
+                renderRutinaSemanal();
+            }
             renderCuadranteCiclos();
         }
 
@@ -13313,9 +13734,21 @@ if (parsed.fechaBackup) {
                         <td onclick="abrirModalEditarCeldaCiclo('${cNum}', '${dia}')"
                             class="py-3 px-3 border-r border-slate-200 align-top cursor-pointer group hover:bg-purple-50/30 transition-colors ${esCiclo4 ? 'bg-purple-50/15' : ''}"
                             title="Haz clic para editar ${dia} · Ciclo ${cNum}">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="text-[11px] text-slate-700 font-medium leading-relaxed">${texto || '<em class="text-slate-400">Sin asignar...</em>'}</span>
-                                <i class="fa-solid fa-pen text-[9px] text-slate-300 group-hover:text-purple-600 shrink-0 mt-1"></i>
+                            <div class="flex flex-col justify-between gap-2 h-full">
+                                <div class="flex items-start justify-between gap-2">
+                                    <span class="text-[11px] text-slate-700 font-medium leading-relaxed">${texto || '<em class="text-slate-400">Sin asignar...</em>'}</span>
+                                    <i class="fa-solid fa-pen text-[9px] text-slate-300 group-hover:text-purple-600 shrink-0 mt-1"></i>
+                                </div>
+                                ${texto ? `
+                                <div class="flex justify-end pt-1">
+                                    <button type="button"
+                                            onclick="event.stopPropagation(); volcarCeldaCicloARutinaSemanal('${cNum}', '${dia}')"
+                                            class="text-[9px] font-extrabold bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 py-0.5 px-2 rounded-md flex items-center gap-1 transition-all shadow-2xs"
+                                            title="Volcar este bloque al ${dia} de tu Plantilla Semanal">
+                                        <i class="fa-solid fa-share-from-square text-[8px]"></i> Volcar a ${dia}
+                                    </button>
+                                </div>
+                                ` : ''}
                             </div>
                         </td>
                     `;
@@ -13382,6 +13815,48 @@ if (parsed.fechaBackup) {
             renderLeyendaCiclos();
             renderRutinaSemanal();
             showToast("Ciclos", `Contenido del Ciclo ${cNum} actualizado.`);
+        }
+
+        function volcarCeldaCicloARutinaSemanal(cNum, dia) {
+            const texto = rutinaSemanalState.ciclosB2?.[cNum]?.[dia];
+            if (!texto || !texto.trim()) {
+                showToast("Ciclos", "Esta celda no tiene contenido asignado.");
+                return;
+            }
+
+            normalizarDiaRutina(dia);
+            rutinaSemanalState[dia].descanso = false;
+
+            const materias = rutinaSemanalState[dia].materias;
+            let bloque2 = materias.find(m => m.isCicloB2 !== undefined || /^Bloque\s*2$/i.test((m.bloque || '').trim()));
+
+            if (bloque2) {
+                bloque2.bloque = "Bloque 2";
+                bloque2.tiempo = bloque2.tiempo || "45 min";
+                bloque2.titulo = texto.trim();
+                bloque2.isCicloB2 = false;
+                bloque2.cicloOrigen = String(cNum);
+            } else {
+                const nuevoBloque = {
+                    id: `r-${dia.toLowerCase()}-b2-${Date.now()}`,
+                    bloque: "Bloque 2",
+                    tiempo: "45 min",
+                    titulo: texto.trim(),
+                    detalle: "30 min lectura enfocada a literales, plazos, órganos y excepciones + 15 min test específico (15-20 preg.).",
+                    done: false,
+                    isCicloB2: false,
+                    cicloOrigen: String(cNum)
+                };
+                if (materias.length >= 1) {
+                    materias.splice(1, 0, nuevoBloque);
+                } else {
+                    materias.push(nuevoBloque);
+                }
+            }
+
+            localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            renderRutinaSemanal();
+            showToast("Plantilla Semanal", `Ciclo ${cNum} volcado al Bloque 2 del ${dia}.`);
         }
 
         function restaurarCiclosNormativaPorDefecto() {
