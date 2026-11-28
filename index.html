@@ -2640,6 +2640,114 @@
                     </div>
                 </div>
 
+                <!-- Modal Volcar Celda de Ciclo a Día Exacto de Plantilla Semanal -->
+                <div id="modal-volcar-celda-ciclo" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm items-center justify-center z-50 p-4 hidden">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                            <h3 class="font-extrabold text-xs text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                <i class="fa-solid fa-share-from-square text-purple-600"></i> Volcar Ciclo a Plantilla Semanal
+                            </h3>
+                            <button type="button" onclick="cerrarModalVolcarCeldaCiclo()" class="text-slate-400 hover:text-slate-600 font-bold"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="space-y-3">
+                            <input type="hidden" id="volcar-ciclo-num">
+                            <div class="p-3 bg-purple-50/60 border border-purple-200 rounded-xl space-y-1">
+                                <span id="volcar-ciclo-origen-badge" class="text-[9px] font-black uppercase tracking-wider text-purple-700 font-mono block">Ciclo 1</span>
+                                <p id="volcar-ciclo-texto-preview" class="text-xs font-bold text-slate-800 leading-snug"></p>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">1. Selecciona el día de la semana (Plantilla)</label>
+                                <div class="grid grid-cols-5 gap-1.5" id="volcar-ciclo-dias-btns">
+                                    <button type="button" onclick="seleccionarDiaVolcarCiclo('Lunes')" data-dia="Lunes" class="btn-dia-volcar-ciclo py-1.5 rounded-lg border text-[10px] font-extrabold transition-all">Lunes</button>
+                                    <button type="button" onclick="seleccionarDiaVolcarCiclo('Martes')" data-dia="Martes" class="btn-dia-volcar-ciclo py-1.5 rounded-lg border text-[10px] font-extrabold transition-all">Martes</button>
+                                    <button type="button" onclick="seleccionarDiaVolcarCiclo('Miércoles')" data-dia="Miércoles" class="btn-dia-volcar-ciclo py-1.5 rounded-lg border text-[10px] font-extrabold transition-all">Miércoles</button>
+                                    <button type="button" onclick="seleccionarDiaVolcarCiclo('Jueves')" data-dia="Jueves" class="btn-dia-volcar-ciclo py-1.5 rounded-lg border text-[10px] font-extrabold transition-all">Jueves</button>
+                                    <button type="button" onclick="seleccionarDiaVolcarCiclo('Viernes')" data-dia="Viernes" class="btn-dia-volcar-ciclo py-1.5 rounded-lg border text-[10px] font-extrabold transition-all">Viernes</button>
+                                </div>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">2. Fecha exacta de destino (ajusta la semana automáticamente)</label>
+                                <input type="date" id="volcar-ciclo-fecha" onchange="onChangeFechaVolcarCiclo(this.value)" class="w-full bg-slate-50 border border-slate-200 focus:border-purple-500 focus:outline-none p-2 rounded-xl text-xs font-bold font-mono">
+                                <p id="volcar-ciclo-semana-info" class="text-[10px] font-semibold text-indigo-600 mt-1"></p>
+                            </div>
+                        </div>
+                        <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                            <button type="button" onclick="cerrarModalVolcarCeldaCiclo()" class="py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-[10px] font-bold">Cancelar</button>
+                            <button type="button" onclick="confirmarVolcarCeldaCiclo()" class="py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-[10px] font-bold shadow-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-check"></i> Confirmar Volcado
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Volcar Tema Bloque 4 (Checklist Supuestos) a Días Seleccionados -->
+                <div id="modal-volcar-supuesto-b4" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm items-center justify-center z-50 p-4 hidden">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                            <h3 class="font-extrabold text-xs text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                <i class="fa-solid fa-share-from-square text-emerald-600"></i> Volcar Tema (Bloque 4) a Plantilla
+                            </h3>
+                            <button type="button" onclick="cerrarModalVolcarSupuestoB4()" class="text-slate-400 hover:text-slate-600 font-bold"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1">
+                                <span id="volcar-b4-col-badge" class="text-[9px] font-black uppercase tracking-wider text-emerald-700 font-mono block">Bloque 4 · 60 min</span>
+                                <p id="volcar-b4-texto-preview" class="text-xs font-bold text-slate-800 leading-snug max-h-28 overflow-y-auto"></p>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Semana de destino en Plantilla Semanal</label>
+                                <input type="date" id="volcar-b4-fecha-ref" onchange="actualizarInfoSemanaVolcarB4()" class="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:outline-none p-2 rounded-xl text-xs font-bold font-mono">
+                                <p id="volcar-b4-semana-info" class="text-[10px] font-semibold text-indigo-600 mt-0.5"></p>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Selecciona los días a los que volcar este tema:</label>
+                                <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5" id="volcar-b4-dias-checks">
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Lunes" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Lun</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Martes" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Mar</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Miércoles" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Mié</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Jueves" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Jue</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Viernes" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Vie</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Sábado" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Sáb</span>
+                                    </label>
+                                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50/50 cursor-pointer select-none transition-all">
+                                        <input type="checkbox" value="Domingo" class="chk-dia-volcar-b4 rounded text-emerald-600 focus:ring-0 cursor-pointer">
+                                        <span class="text-[10px] font-extrabold text-slate-700">Dom</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 pt-1">
+                                <label class="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 cursor-pointer">
+                                    <input type="checkbox" id="volcar-b4-reemplazar" checked class="rounded text-emerald-600 focus:ring-0">
+                                    <span>Sustituir el contenido actual del Bloque 4 en esos días (desmarcar para añadir como bloque extra)</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                            <button type="button" onclick="cerrarModalVolcarSupuestoB4()" class="py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-[10px] font-bold">Cancelar</button>
+                            <button type="button" onclick="confirmarVolcarSupuestoB4()" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-bold shadow-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-check"></i> Volcar a Días Seleccionados
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Modal Añadir / Editar Columna en Checklist Supuestos -->
                 <div id="modal-columna-supuestos" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm items-center justify-center z-50 p-4 hidden">
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 space-y-4">
@@ -12668,8 +12776,7 @@ if (parsed.fechaBackup) {
                 subtituloRango.innerHTML = `${esSemanaActual ? '<span class="bg-indigo-600 text-white px-1.5 py-0.2 rounded mr-1">SEMANA ACTUAL</span>' : ''}Ciclo ${cicloNum} activo`;
             }
 
-            const selCiclo = document.getElementById('select-ciclo-b2');
-            if (selCiclo) selCiclo.value = semData.cicloActivo || "1";
+            actualizarOpcionesSelectCiclosB2(semData.cicloActivo || "1");
             const selFinde = document.getElementById('select-finde-rutina');
             if (selFinde) selFinde.value = semData.findeActivo || "1";
 
@@ -12750,9 +12857,7 @@ if (parsed.fechaBackup) {
                                     ? '<p class="text-[10px] text-slate-400 italic py-2">Sin bloques asignados para este día.</p>' 
                                     : materias.map((mat, mIdx) => {
                                         const tituloMostrado = obtenerTextoVisibleMateriaRutina(dia, mat, semData);
-                                        const badgeColor = mat.isCicloB2
-                                            ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                            : (mat.isFindeCam ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200');
+                                        const badgeColor = obtenerClaseColorEtiquetaBloque(mat);
                                         return `
                                         <div draggable="true"
                                              ondragstart="onRutinaDragStart(event, '${dia}', ${mIdx})"
@@ -12787,12 +12892,28 @@ if (parsed.fechaBackup) {
                             }
                         </div>
                         ${!esDescanso ? `
-                        <div class="pt-2 border-t border-slate-100 flex gap-1.5">
-                            <input type="text" id="input-rutina-dia-${diaIdx}" placeholder="Nuevo bloque o materia..." class="w-full bg-slate-50 border border-slate-200 focus:outline-none focus:border-indigo-500 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors" onkeydown="if(event.key==='Enter') agregarMateriaRutina('${dia}', ${diaIdx})">
-                            <input type="text" id="input-rutina-tiempo-${diaIdx}" placeholder="45m" class="w-14 bg-slate-50 border border-slate-200 focus:outline-none focus:border-indigo-500 px-1.5 py-1.5 rounded-xl text-[10px] font-mono font-bold text-center" onkeydown="if(event.key==='Enter') agregarMateriaRutina('${dia}', ${diaIdx})">
-                            <button type="button" onclick="agregarMateriaRutina('${dia}', ${diaIdx})" class="h-8 w-8 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 rounded-xl flex items-center justify-center shrink-0 transition-all shadow-2xs" title="Añadir bloque">
-                                <i class="fa-solid fa-plus text-xs"></i>
-                            </button>
+                        <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                            <div class="flex gap-1.5">
+                                <select id="input-rutina-bloque-${diaIdx}" class="bg-slate-50 border border-slate-200 focus:outline-none focus:border-indigo-500 px-2 py-1 rounded-xl text-[10px] font-extrabold text-slate-700 cursor-pointer shrink-0" title="Seleccionar bloque manualmente">
+                                    <option value="Bloque 1" ${materias.length === 0 ? 'selected' : ''}>Bloque 1</option>
+                                    <option value="Bloque 2" ${materias.length === 1 ? 'selected' : ''}>Bloque 2</option>
+                                    <option value="Bloque 3" ${materias.length === 2 ? 'selected' : ''}>Bloque 3</option>
+                                    <option value="Bloque 4" ${materias.length === 3 ? 'selected' : ''}>Bloque 4</option>
+                                    <option value="Mañana · Sup. 1">Mañana · Sup. 1</option>
+                                    <option value="Mañana · Sup. 2">Mañana · Sup. 2</option>
+                                    <option value="Mañana · Test">Mañana · Test</option>
+                                    <option value="Tarde · CAM A">Tarde · CAM A</option>
+                                    <option value="Tarde · CAM B">Tarde · CAM B</option>
+                                    <option value="Extra" ${materias.length >= 4 ? 'selected' : ''}>Bloque Extra</option>
+                                </select>
+                                <input type="text" id="input-rutina-tiempo-${diaIdx}" placeholder="45 min" class="w-16 bg-slate-50 border border-slate-200 focus:outline-none focus:border-indigo-500 px-1.5 py-1 rounded-xl text-[10px] font-mono font-bold text-center" onkeydown="if(event.key==='Enter') agregarMateriaRutina('${dia}', ${diaIdx})">
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="input-rutina-dia-${diaIdx}" placeholder="Materia o contenido..." class="w-full bg-slate-50 border border-slate-200 focus:outline-none focus:border-indigo-500 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors" onkeydown="if(event.key==='Enter') agregarMateriaRutina('${dia}', ${diaIdx})">
+                                <button type="button" onclick="agregarMateriaRutina('${dia}', ${diaIdx})" class="h-8 w-8 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 rounded-xl flex items-center justify-center shrink-0 transition-all shadow-2xs" title="Añadir bloque">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
                         </div>
                         ` : `<div class="pt-2 border-t border-slate-100 text-center"><button type="button" onclick="toggleDescansoRutina('${dia}')" class="text-[9px] font-bold text-indigo-600 hover:underline">Convertir a día lectivo</button></div>`}
                     </div>
@@ -12960,11 +13081,48 @@ if (parsed.fechaBackup) {
             showToast("Rutina", `${dia} marcado como ${semData[dia].descanso ? 'descanso' : 'lectivo'}.`);
         }
 
+        function actualizarOpcionesSelectCiclosB2(selectedVal) {
+            const selCiclo = document.getElementById('select-ciclo-b2');
+            if (!selCiclo) return;
+            const ciclos = rutinaSemanalState.ciclosB2 || CICLOS_NORMATIVA_B2;
+            const valActual = String(selectedVal || selCiclo.value || rutinaSemanalState.cicloActivo || "1");
+            selCiclo.innerHTML = ["1", "2", "3", "4"].map(cNum => {
+                const nombre = ciclos[cNum]?.nombre || `Ciclo ${cNum}`;
+                return `<option value="${cNum}" ${valActual === cNum ? 'selected' : ''}>${nombre}</option>`;
+            }).join('');
+            selCiclo.value = valActual;
+        }
+
+        function obtenerClaseColorEtiquetaBloque(mat) {
+            const colorClasses = {
+                indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                purple: 'bg-purple-50 text-purple-700 border-purple-200',
+                sky: 'bg-sky-50 text-sky-700 border-sky-200',
+                emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                amber: 'bg-amber-50 text-amber-800 border-amber-200',
+                rose: 'bg-rose-50 text-rose-700 border-rose-200'
+            };
+            const bRaw = (mat.bloque || '').trim();
+            // Buscar coincidencia directa en leyendaBaseState (Bloque 1..4)
+            const entradaBase = (leyendaBaseState || []).find(f => f.bloque && f.bloque.toLowerCase() === bRaw.toLowerCase());
+            if (entradaBase && entradaBase.color && colorClasses[entradaBase.color]) {
+                return colorClasses[entradaBase.color];
+            }
+            if (mat.isCicloB2 || /^Bloque\s*2/i.test(bRaw)) return colorClasses.purple;
+            if (/^Bloque\s*1/i.test(bRaw)) return colorClasses.indigo;
+            if (/^Bloque\s*3/i.test(bRaw)) return colorClasses.sky;
+            if (/^Bloque\s*4/i.test(bRaw)) return colorClasses.emerald;
+            if (mat.isFindeCam || /CAM/i.test(bRaw)) return colorClasses.rose;
+            if (/Mañana/i.test(bRaw)) return colorClasses.amber;
+            return colorClasses.indigo;
+        }
+
         function agregarMateriaRutina(dia, diaIdx) {
             const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
             const idx = (diaIdx !== undefined) ? diaIdx : dias.indexOf(dia);
             const input = document.getElementById(`input-rutina-dia-${idx}`);
             const inputTiempo = document.getElementById(`input-rutina-tiempo-${idx}`);
+            const selectBloque = document.getElementById(`input-rutina-bloque-${idx}`);
             if (!input) return;
             const valor = input.value.trim();
             const tiempo = inputTiempo ? inputTiempo.value.trim() : '';
@@ -12973,13 +13131,17 @@ if (parsed.fechaBackup) {
             normalizarDiaRutina(dia);
             const semData = obtenerSemanaRutinaActual();
             const numBloque = semData[dia].materias.length + 1;
+            const bloqueElegido = (selectBloque && selectBloque.value) ? selectBloque.value : `Bloque ${numBloque}`;
+            const esB2 = /^Bloque\s*2$/i.test(bloqueElegido);
+
             semData[dia].materias.push({
                 id: `r-custom-${Date.now()}`,
-                bloque: `Bloque ${numBloque}`,
+                bloque: bloqueElegido,
                 tiempo: tiempo,
                 titulo: valor,
                 detalle: '',
-                done: false
+                done: false,
+                ...(esB2 ? { isCicloB2: false } : {})
             });
             input.value = '';
             if (inputTiempo) inputTiempo.value = '';
@@ -13569,9 +13731,14 @@ if (parsed.fechaBackup) {
                                         <i class="${item.done ? 'fa-solid fa-square-check text-emerald-600' : 'fa-regular fa-square text-slate-300 hover:text-indigo-600'}"></i>
                                     </button>
                                     <p onclick="toggleChecklistSupuesto(${bIdx}, ${iIdx})" class="text-[11px] leading-relaxed flex-1 cursor-pointer select-none ${item.done ? 'line-through text-emerald-950/70 font-medium' : 'text-slate-700 font-semibold'}">${item.texto}</p>
-                                    <button type="button" onclick="eliminarItemChecklistSupuesto(${bIdx}, ${iIdx})" class="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 text-xs transition-opacity shrink-0" title="Eliminar epígrafe">
-                                        <i class="fa-solid fa-xmark"></i>
-                                    </button>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="abrirModalVolcarSupuestoB4(${bIdx}, ${iIdx})" class="text-[9px] font-extrabold bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 px-1.5 py-0.5 rounded-md flex items-center gap-1 transition-all shadow-2xs" title="Volcar este tema al Bloque 4 de los días seleccionados">
+                                            <i class="fa-solid fa-share-from-square text-[8px]"></i> Volcar
+                                        </button>
+                                        <button type="button" onclick="eliminarItemChecklistSupuesto(${bIdx}, ${iIdx})" class="opacity-60 group-hover:opacity-100 text-slate-300 hover:text-rose-500 text-xs transition-opacity p-0.5" title="Eliminar epígrafe">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             `).join('')}
                         </div>
@@ -13614,6 +13781,114 @@ if (parsed.fechaBackup) {
             checklistSupuestosState[bIdx].items.splice(iIdx, 1);
             localStorage.setItem('c1_checklist_supuestos_v1', JSON.stringify(checklistSupuestosState));
             renderChecklistQuirurgico();
+        }
+
+        let activeVolcarSupuestoB4 = null;
+
+        function abrirModalVolcarSupuestoB4(bIdx, iIdx) {
+            const col = checklistSupuestosState[bIdx];
+            const item = col?.items?.[iIdx];
+            if (!col || !item) return;
+
+            activeVolcarSupuestoB4 = { bIdx, iIdx, texto: item.texto, colTitulo: col.titulo, diasSugeridos: col.dias || '' };
+
+            document.getElementById('volcar-b4-col-badge').innerText = `${col.titulo} · Sugerido: ${col.dias || 'Sin día fijo'}`;
+            document.getElementById('volcar-b4-texto-preview').innerText = item.texto;
+
+            const fechaRefInput = document.getElementById('volcar-b4-fecha-ref');
+            if (fechaRefInput) {
+                fechaRefInput.value = formatDateLocal(rutinaWeekCursor);
+            }
+            actualizarInfoSemanaVolcarB4();
+
+            const diasTexto = (col.dias || '').toLowerCase();
+            document.querySelectorAll('.chk-dia-volcar-b4').forEach(chk => {
+                const diaVal = chk.value.toLowerCase();
+                const sinTilde = diaVal.normalize("NFD").replace(/[̀-ͯ]/g, "");
+                const textoSinTilde = diasTexto.normalize("NFD").replace(/[̀-ͯ]/g, "");
+                chk.checked = textoSinTilde.includes(sinTilde);
+            });
+
+            const modal = document.getElementById('modal-volcar-supuesto-b4');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+        }
+
+        function cerrarModalVolcarSupuestoB4() {
+            const modal = document.getElementById('modal-volcar-supuesto-b4');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+            activeVolcarSupuestoB4 = null;
+        }
+
+        function actualizarInfoSemanaVolcarB4() {
+            const fechaVal = document.getElementById('volcar-b4-fecha-ref')?.value;
+            const infoEl = document.getElementById('volcar-b4-semana-info');
+            if (!fechaVal || !infoEl) return;
+            const lun = obtenerLunesDeFecha(parseDateLocal(fechaVal));
+            const dom = new Date(lun);
+            dom.setDate(lun.getDate() + 6);
+            infoEl.innerText = `Semana destino: del ${lun.getDate()} ${obtenerMesCorto(lun)} al ${dom.getDate()} ${obtenerMesCorto(dom)} ${dom.getFullYear()}`;
+        }
+
+        function confirmarVolcarSupuestoB4() {
+            if (!activeVolcarSupuestoB4) return;
+            const diasSeleccionados = Array.from(document.querySelectorAll('.chk-dia-volcar-b4:checked')).map(c => c.value);
+            if (diasSeleccionados.length === 0) {
+                showToast("Error", "Selecciona al menos un día de la semana.");
+                return;
+            }
+
+            const fechaVal = document.getElementById('volcar-b4-fecha-ref')?.value || formatDateLocal(rutinaWeekCursor);
+            const lunesDestino = obtenerLunesDeFecha(parseDateLocal(fechaVal));
+            const mondayStr = formatDateLocal(lunesDestino);
+            const semData = asegurarSemanaRutina(mondayStr);
+            const reemplazar = document.getElementById('volcar-b4-reemplazar')?.checked;
+
+            diasSeleccionados.forEach(dia => {
+                if (!semData[dia]) semData[dia] = { descanso: false, materias: [] };
+                semData[dia].descanso = false;
+                const mats = semData[dia].materias;
+
+                if (reemplazar) {
+                    const b4 = mats.find(m => /^Bloque\s*4/i.test((m.bloque || '').trim()));
+                    if (b4) {
+                        b4.bloque = "Bloque 4";
+                        b4.tiempo = b4.tiempo || "60 min";
+                        b4.titulo = activeVolcarSupuestoB4.texto;
+                        b4.detalle = `Estudio quirúrgico (${activeVolcarSupuestoB4.colTitulo})`;
+                        b4.done = false;
+                    } else {
+                        mats.push({
+                            id: `r-${dia.toLowerCase()}-b4-${Date.now()}-${Math.floor(Math.random()*100)}`,
+                            bloque: "Bloque 4",
+                            tiempo: "60 min",
+                            titulo: activeVolcarSupuestoB4.texto,
+                            detalle: `Estudio quirúrgico (${activeVolcarSupuestoB4.colTitulo})`,
+                            done: false
+                        });
+                    }
+                } else {
+                    mats.push({
+                        id: `r-${dia.toLowerCase()}-b4-${Date.now()}-${Math.floor(Math.random()*100)}`,
+                        bloque: "Bloque 4",
+                        tiempo: "60 min",
+                        titulo: activeVolcarSupuestoB4.texto,
+                        detalle: `Estudio quirúrgico (${activeVolcarSupuestoB4.colTitulo})`,
+                        done: false
+                    });
+                }
+            });
+
+            rutinaWeekCursor = lunesDestino;
+            localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            cerrarModalVolcarSupuestoB4();
+            renderRutinaSemanal();
+            showToast("Plantilla Semanal", `Tema volcado al Bloque 4 (${diasSeleccionados.join(', ')}) de la semana del ${mondayStr}.`);
         }
 
         // ==========================================
@@ -13812,40 +14087,120 @@ if (parsed.fechaBackup) {
 
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
             cerrarModalEditarCeldaCiclo();
+            actualizarOpcionesSelectCiclosB2();
             renderLeyendaCiclos();
             renderRutinaSemanal();
             showToast("Ciclos", `Contenido del Ciclo ${cNum} actualizado.`);
         }
 
-        function volcarCeldaCicloARutinaSemanal(cNum, dia) {
-            const texto = rutinaSemanalState.ciclosB2?.[cNum]?.[dia];
+        let activeVolcarCeldaCiclo = null;
+
+        function volcarCeldaCicloARutinaSemanal(cNum, diaDefault) {
+            const texto = rutinaSemanalState.ciclosB2?.[cNum]?.[diaDefault];
             if (!texto || !texto.trim()) {
                 showToast("Ciclos", "Esta celda no tiene contenido asignado.");
                 return;
             }
 
-            normalizarDiaRutina(dia);
-            rutinaSemanalState[dia].descanso = false;
+            const nombreCiclo = rutinaSemanalState.ciclosB2?.[cNum]?.nombre || `Ciclo ${cNum}`;
+            activeVolcarCeldaCiclo = { cNum: String(cNum), dia: diaDefault, texto: texto.trim(), nombreCiclo };
 
-            const materias = rutinaSemanalState[dia].materias;
-            let bloque2 = materias.find(m => m.isCicloB2 !== undefined || /^Bloque\s*2$/i.test((m.bloque || '').trim()));
+            document.getElementById('volcar-ciclo-num').value = cNum;
+            document.getElementById('volcar-ciclo-origen-badge').innerText = `${nombreCiclo} · ${diaDefault}`;
+            document.getElementById('volcar-ciclo-texto-preview').innerText = texto.trim();
+
+            seleccionarDiaVolcarCiclo(diaDefault);
+
+            const modal = document.getElementById('modal-volcar-celda-ciclo');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+        }
+
+        function seleccionarDiaVolcarCiclo(diaNombre) {
+            if (!activeVolcarCeldaCiclo) return;
+            activeVolcarCeldaCiclo.dia = diaNombre;
+
+            const diasLV = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+            const idx = diasLV.indexOf(diaNombre);
+            const baseLunes = new Date(rutinaWeekCursor);
+            const targetFecha = new Date(baseLunes);
+            if (idx !== -1) targetFecha.setDate(baseLunes.getDate() + idx);
+
+            const fechaInput = document.getElementById('volcar-ciclo-fecha');
+            if (fechaInput) fechaInput.value = formatDateLocal(targetFecha);
+
+            actualizarUIModalVolcarCiclo(diaNombre, targetFecha);
+        }
+
+        function onChangeFechaVolcarCiclo(fechaStr) {
+            if (!fechaStr || !activeVolcarCeldaCiclo) return;
+            const dObj = parseDateLocal(fechaStr);
+            const diasSemana = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+            const diaDetectado = diasSemana[dObj.getDay()];
+            activeVolcarCeldaCiclo.dia = diaDetectado;
+            actualizarUIModalVolcarCiclo(diaDetectado, dObj);
+        }
+
+        function actualizarUIModalVolcarCiclo(diaActivo, fechaObj) {
+            document.querySelectorAll('.btn-dia-volcar-ciclo').forEach(btn => {
+                const esEste = (btn.getAttribute('data-dia') === diaActivo);
+                btn.className = esEste
+                    ? "btn-dia-volcar-ciclo py-1.5 rounded-lg border border-purple-600 bg-purple-600 text-white text-[10px] font-extrabold shadow-2xs transition-all"
+                    : "btn-dia-volcar-ciclo py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-purple-50 text-slate-700 text-[10px] font-extrabold transition-all";
+            });
+
+            const infoEl = document.getElementById('volcar-ciclo-semana-info');
+            if (infoEl && fechaObj) {
+                const lun = obtenerLunesDeFecha(fechaObj);
+                const dom = new Date(lun);
+                dom.setDate(lun.getDate() + 6);
+                infoEl.innerText = `Se volcará en ${diaActivo} (${formatDateLocal(fechaObj)}) · Semana del ${lun.getDate()} ${obtenerMesCorto(lun)} al ${dom.getDate()} ${obtenerMesCorto(dom)}`;
+            }
+        }
+
+        function cerrarModalVolcarCeldaCiclo() {
+            const modal = document.getElementById('modal-volcar-celda-ciclo');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+            activeVolcarCeldaCiclo = null;
+        }
+
+        function confirmarVolcarCeldaCiclo() {
+            if (!activeVolcarCeldaCiclo) return;
+            const fechaVal = document.getElementById('volcar-ciclo-fecha')?.value;
+            const targetDate = fechaVal ? parseDateLocal(fechaVal) : new Date(rutinaWeekCursor);
+            const diasSemana = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+            const dia = diasSemana[targetDate.getDay()];
+            const lunesDestino = obtenerLunesDeFecha(targetDate);
+            const mondayStr = formatDateLocal(lunesDestino);
+
+            const semData = asegurarSemanaRutina(mondayStr);
+            if (!semData[dia]) semData[dia] = { descanso: false, materias: [] };
+            semData[dia].descanso = false;
+
+            const materias = semData[dia].materias;
+            let bloque2 = materias.find(m => m.isCicloB2 !== undefined || /^Bloque\s*2/i.test((m.bloque || '').trim()));
 
             if (bloque2) {
                 bloque2.bloque = "Bloque 2";
                 bloque2.tiempo = bloque2.tiempo || "45 min";
-                bloque2.titulo = texto.trim();
+                bloque2.titulo = activeVolcarCeldaCiclo.texto;
                 bloque2.isCicloB2 = false;
-                bloque2.cicloOrigen = String(cNum);
+                bloque2.cicloOrigen = String(activeVolcarCeldaCiclo.cNum);
             } else {
                 const nuevoBloque = {
                     id: `r-${dia.toLowerCase()}-b2-${Date.now()}`,
                     bloque: "Bloque 2",
                     tiempo: "45 min",
-                    titulo: texto.trim(),
+                    titulo: activeVolcarCeldaCiclo.texto,
                     detalle: "30 min lectura enfocada a literales, plazos, órganos y excepciones + 15 min test específico (15-20 preg.).",
                     done: false,
                     isCicloB2: false,
-                    cicloOrigen: String(cNum)
+                    cicloOrigen: String(activeVolcarCeldaCiclo.cNum)
                 };
                 if (materias.length >= 1) {
                     materias.splice(1, 0, nuevoBloque);
@@ -13854,9 +14209,12 @@ if (parsed.fechaBackup) {
                 }
             }
 
+            rutinaWeekCursor = lunesDestino;
             localStorage.setItem('c1_rutina_semanal', JSON.stringify(rutinaSemanalState));
+            const nombreCiclo = activeVolcarCeldaCiclo.nombreCiclo;
+            cerrarModalVolcarCeldaCiclo();
             renderRutinaSemanal();
-            showToast("Plantilla Semanal", `Ciclo ${cNum} volcado al Bloque 2 del ${dia}.`);
+            showToast("Plantilla Semanal", `${nombreCiclo} volcado al Bloque 2 de ${dia} (${formatDateLocal(targetDate)}).`);
         }
 
         function restaurarCiclosNormativaPorDefecto() {
