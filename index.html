@@ -1204,52 +1204,32 @@
                     </div>
                 </div>
 
-                <!-- Barra de Sub-vistas y Selectores de Ciclo / Fin de Semana -->
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-3">
-                    <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl flex-wrap">
-                        <button type="button" onclick="cambiarSubvistaRutina('semanal')" id="tab-rutina-semanal" class="py-1.5 px-3 rounded-lg text-xs font-extrabold transition-all bg-white text-indigo-700 shadow-xs flex items-center gap-1.5">
+                <!-- Barra de Sub-vistas (Siempre en 1 única línea limpia y estable) -->
+                <div class="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
+                    <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-max min-w-full">
+                        <button type="button" onclick="cambiarSubvistaRutina('semanal')" id="tab-rutina-semanal" class="flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-extrabold transition-all bg-white text-indigo-700 shadow-xs flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-calendar-week text-[11px]"></i> Plantilla Semanal (L-D)
                         </button>
-                        <button type="button" onclick="cambiarSubvistaRutina('cuadrante')" id="tab-rutina-cuadrante" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+                        <button type="button" onclick="cambiarSubvistaRutina('cuadrante')" id="tab-rutina-cuadrante" class="flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-table-cells text-[11px]"></i> Cuadrante Mensual
                         </button>
-                        <button type="button" onclick="cambiarSubvistaRutina('quirurgico')" id="tab-rutina-quirurgico" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+                        <button type="button" onclick="cambiarSubvistaRutina('quirurgico')" id="tab-rutina-quirurgico" class="flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-microscope text-[11px]"></i> Checklist Supuestos (B4)
                         </button>
-                        <button type="button" onclick="cambiarSubvistaRutina('leyenda')" id="tab-rutina-leyenda" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+                        <button type="button" onclick="cambiarSubvistaRutina('leyenda')" id="tab-rutina-leyenda" class="flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-circle-info text-[11px]"></i> Leyenda Planning Base
                         </button>
-                        <button type="button" onclick="cambiarSubvistaRutina('leyenda-ciclos')" id="tab-rutina-leyenda-ciclos" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+                        <button type="button" onclick="cambiarSubvistaRutina('leyenda-ciclos')" id="tab-rutina-leyenda-ciclos" class="flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Leyenda Ciclos (4)
                         </button>
-                    </div>
-
-                    <div id="controles-ciclo-rutina" class="flex items-center gap-2 flex-wrap">
-                        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl">
-                            <span class="text-[9px] font-black uppercase tracking-wider text-slate-400">Bloque 2 (45m):</span>
-                            <select id="select-ciclo-b2" onchange="cambiarCicloActivoRutina(this.value)" class="bg-transparent text-xs font-extrabold text-indigo-700 focus:outline-none cursor-pointer">
-                                <option value="1">Ciclo 1 (Gobierno / Transp.)</option>
-                                <option value="2">Ciclo 2 (Función Pública / SS)</option>
-                                <option value="3">Ciclo 3 (Financiero / Archivos)</option>
-                                <option value="4">Ciclo 4 (Procedimiento / CAM / Repaso)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl">
-                            <span class="text-[9px] font-black uppercase tracking-wider text-slate-400">Finde CAM:</span>
-                            <select id="select-finde-rutina" onchange="cambiarFindeActivoRutina(this.value)" class="bg-transparent text-xs font-extrabold text-amber-700 focus:outline-none cursor-pointer">
-                                <option value="1">Semana 1 (T.14 y T.17 CAM)</option>
-                                <option value="2">Semana 2 (T.20-21 y T.22 CAM)</option>
-                                <option value="3">Semana 3 (T.25 y T.29-30 CAM)</option>
-                                <option value="4">Semana 4 (T.34-35 y T.36-37 CAM)</option>
-                            </select>
-                        </div>
                     </div>
                 </div>
 
                 <!-- SUBVISTA 1: Grid de Lunes a Domingo por Semanas Reales -->
                 <div id="panel-rutina-semanal" class="space-y-4">
-                    <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex flex-col sm:flex-row justify-between items-center gap-3">
-                        <div class="flex items-center gap-2.5">
+                    <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex flex-col xl:flex-row justify-between items-center gap-3">
+                        <!-- Navegación de semanas reales -->
+                        <div class="flex items-center gap-2.5 shrink-0">
                             <button type="button" onclick="navegarSemanaRutina(-1)" class="h-8 w-8 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl flex items-center justify-center text-slate-600 shadow-2xs transition-colors" title="Semana anterior">
                                 <i class="fa-solid fa-chevron-left text-xs"></i>
                             </button>
@@ -1262,7 +1242,30 @@
                             </button>
                         </div>
 
-                        <div class="flex items-center gap-2 flex-wrap">
+                        <!-- Selectores de Ciclo B2 y Finde CAM integrados con ancho controlado -->
+                        <div id="controles-ciclo-rutina" class="flex items-center gap-2 flex-wrap justify-center">
+                            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl max-w-[270px]">
+                                <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 shrink-0">B2 (45m):</span>
+                                <select id="select-ciclo-b2" onchange="cambiarCicloActivoRutina(this.value)" class="bg-transparent text-xs font-extrabold text-indigo-700 focus:outline-none cursor-pointer truncate max-w-[190px]">
+                                    <option value="1">Ciclo 1 (Gobierno / Transp.)</option>
+                                    <option value="2">Ciclo 2 (Función Pública / SS)</option>
+                                    <option value="3">Ciclo 3 (Financiero / Archivos)</option>
+                                    <option value="4">Ciclo 4 (Procedimiento / CAM)</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl max-w-[250px]">
+                                <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 shrink-0">CAM:</span>
+                                <select id="select-finde-rutina" onchange="cambiarFindeActivoRutina(this.value)" class="bg-transparent text-xs font-extrabold text-amber-700 focus:outline-none cursor-pointer truncate max-w-[180px]">
+                                    <option value="1">Semana 1 (T.14 y T.17 CAM)</option>
+                                    <option value="2">Semana 2 (T.20-21 y T.22 CAM)</option>
+                                    <option value="3">Semana 3 (T.25 y T.29-30 CAM)</option>
+                                    <option value="4">Semana 4 (T.34-35 y T.36-37 CAM)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Botones de acción rápida de semana -->
+                        <div class="flex items-center gap-2 shrink-0">
                             <button type="button" onclick="irASemanaHoyRutina()" class="py-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all">
                                 <i class="fa-solid fa-calendar-day text-indigo-600 text-[10px]"></i> Hoy
                             </button>
@@ -7565,19 +7568,14 @@
                 const panel = document.getElementById(`panel-rutina-${v}`);
                 if (btn) {
                     btn.className = (v === subvista)
-                        ? "py-1.5 px-3 rounded-lg text-xs font-extrabold transition-all bg-white text-indigo-700 shadow-xs flex items-center gap-1.5"
-                        : "py-1.5 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5";
+                        ? "flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-extrabold transition-all bg-white text-indigo-700 shadow-xs flex items-center gap-1.5 whitespace-nowrap"
+                        : "flex-1 justify-center py-2 px-3.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800 flex items-center gap-1.5 whitespace-nowrap";
                 }
                 if (panel) {
                     if (v === subvista) panel.classList.remove('hidden');
                     else panel.classList.add('hidden');
                 }
             });
-            const controles = document.getElementById('controles-ciclo-rutina');
-            if (controles) {
-                if (subvista === 'semanal') controles.classList.remove('hidden');
-                else controles.classList.add('hidden');
-            }
             if (subvista === 'semanal') renderRutinaSemanal();
             if (subvista === 'cuadrante') renderCuadranteCiclos();
             if (subvista === 'quirurgico') renderChecklistQuirurgico();
